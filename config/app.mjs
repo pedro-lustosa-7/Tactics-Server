@@ -38,7 +38,7 @@ defineProperties: {
           } );
 
       // Adiciona evento de 'stream' para definição da resposta padrão
-      server.addListener( 'stream', servers.proccessRequest )
+      server.addListener( 'stream', servers.proccessRequest );
 
       // Escuta conexões
       server.listen( app.ports.https, serverName );
@@ -83,17 +83,45 @@ defineProperties: {
 
   /// Processa requisições padrão de https
   appServers.proccessRequest = function ( stream, headers ) {
-    // Define ação a ser feita
-    const action = m.router.route( headers[ ':method' ], headers[ ':path' ] );
+    // Identificadores
+    var sendStreamExecution;
 
-    // Define cabeçalho da resposta
-    stream.respond( {
-      'content-type': 'text/plain',
-      ':status': 200
-    } );
+    // Operação a ser feita após a captura do resultado de roteamento sobre requisição alvo
+    m.router.route( headers[ ':method' ], headers[ ':path' ] ).then( result => ( sendStreamExecution = sendStream( result ) ).next() );
 
-    // Envia corpo da resposta
-    stream.end( 'Hello World' );
+    // Envia stream relativa à requisição
+    function * sendStream( result ) {
+      // Identificadores
+      var headers = {},
+          { status, path } = result,
+          file = path?.slice( path.lastIndexOf( '/' ) + 1 ) || null;
+
+      // Definição de cabeçalhos
+
+      /// Do status
+      headers[ ':status' ] = status;
+
+      /// Do tipo de conteúdo, se aplicável
+      if( file ) headers[ 'Content-type' ] = m.mime.lookup( file );
+
+      /// De redirecionamento, se aplicável
+      if( status.toString().startsWith( '3' ) ) headers[ 'Location' ] = path;
+
+      // Atribuição dos cabeçalhos
+      stream.respond( headers );
+
+      // Caso exista um arquivo a ser lido
+      if( file ) {
+        // Captura conteúdo do arquivo alvo
+        let content = yield m.fileSystem.readFile( path, ( error, content ) => sendStreamExecution.next( content ) );
+
+        // Inseri conteúdo do arquivo alvo
+        stream.write( content );
+      }
+
+      // Envia corpo da resposta
+      stream.end();
+    }
   }
 
   /// Redireciona requisição para servidor de https

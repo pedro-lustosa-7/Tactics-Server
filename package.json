@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "es-mime-types": "^0.1.4"
+  }
+}

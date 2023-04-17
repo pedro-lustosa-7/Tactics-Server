@@ -1,12 +1,15 @@
 // Módulos
 
-/// Do Node
+/// Embutidos no Node
 export * as fileSystem from 'node:fs';
 export * as http from 'node:http';
 export * as http2 from 'node:http2';
 export * as url from 'node:url';
 
 /// Configurações
+
+//// Do Node
+export * as mime from 'es-mime-types';
 
 //// Utilitários
 export { oAssert } from './config/vendors/utils/assert.mjs';
