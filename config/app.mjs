@@ -8,6 +8,9 @@ export const app = {};
 
 /// Propriedades iniciais
 defineProperties: {
+  // Carrega variáveis de ambiente
+  m.dotenv.config();
+
   // Lança erro caso variável de ambiente do Node não tenha sido definida
   m.oAssert( process.env[ 'NODE_ENV' ] );
 
@@ -24,21 +27,27 @@ defineProperties: {
   app.isInDevelopment = process.env[ 'NODE_ENV' ] != 'production';
 
   // Inicia servidores
-  app.init = function () {
+  app.init = async function () {
     // Identificadores
     var { servers } = app,
         serverName = app.names.canonical;
+
+    // Inicia configurações para gerenciar sessões
+    await m.session.init();
 
     // Inicia servidor padrão
     initDefaultServer: {
       // Identificadores
       let server = servers.https = m.http2.createSecureServer( {
-            key: m.fileSystem.readFileSync( m.uri.certificates.sslKey ),
-            cert: m.fileSystem.readFileSync( m.uri.certificates.ssl )
+            key: await m.fileSystem.readFile( m.uri.certificates.sslKey ),
+            cert: await m.fileSystem.readFile( m.uri.certificates.ssl )
           } );
 
-      // Adiciona evento de 'stream' para definição da resposta padrão
-      server.addListener( 'stream', servers.proccessRequest );
+      // Adiciona evento para gerenciar sessões
+      server.addListener( 'request', ( request, response ) => m.session.fetch( request ) ? null : m.session.create( request, response ) );
+
+      // Adiciona evento para definição da resposta padrão
+      server.addListener( 'request', servers.proccessRequest );
 
       // Escuta conexões
       server.listen( app.ports.https, serverName );
@@ -82,46 +91,51 @@ defineProperties: {
   appServers.https = null;
 
   /// Processa requisições padrão de https
-  appServers.proccessRequest = function ( stream, headers ) {
+  appServers.proccessRequest = async function ( request, response ) {
+    // Validação
+    if( app.isInDevelopment ) {
+      m.oAssert( request instanceof m.http2.Http2ServerRequest );
+      m.oAssert( response instanceof m.http2.Http2ServerResponse );
+    }
+
     // Identificadores
-    var sendStreamExecution;
+    var { status, path } = await m.router.route( request.headers[ ':method' ], request.headers[ ':path' ] );
 
-    // Operação a ser feita após a captura do resultado de roteamento sobre requisição alvo
-    m.router.route( headers[ ':method' ], headers[ ':path' ] ).then( result => ( sendStreamExecution = sendStream( result ) ).next() );
+    // Trata requisição
+    handleRequest: {
+      // Define status da resposta
+      response.statusCode = status;
 
-    // Envia stream relativa à requisição
-    function * sendStream( result ) {
-      // Identificadores
-      var headers = {},
-          { status, path } = result,
-          file = path?.slice( path.lastIndexOf( '/' ) + 1 ) || null;
+      // Para o caso de redirecionamentos
+      if( status.toString().startsWith( '3' ) ) {
+        // Define cabeçalho de redirecionamento
+        response.setHeader( 'Location', path );
 
-      // Definição de cabeçalhos
-
-      /// Do status
-      headers[ ':status' ] = status;
-
-      /// Do tipo de conteúdo, se aplicável
-      if( file ) headers[ 'Content-type' ] = m.mime.lookup( file );
-
-      /// De redirecionamento, se aplicável
-      if( status.toString().startsWith( '3' ) ) headers[ 'Location' ] = path;
-
-      // Atribuição dos cabeçalhos
-      stream.respond( headers );
-
-      // Caso exista um arquivo a ser lido
-      if( file ) {
-        // Captura conteúdo do arquivo alvo
-        let content = yield m.fileSystem.readFile( path, ( error, content ) => sendStreamExecution.next( content ) );
-
-        // Inseri conteúdo do arquivo alvo
-        stream.write( content );
+        // Encerra tratamento da requisição
+        break handleRequest;
       }
 
-      // Envia corpo da resposta
-      stream.end();
+      // Prepara eventual arquivo da requisição
+      handleFile: {
+        // Identificadores
+        let file = path?.slice( path.lastIndexOf( '/' ) + 1 ) || null;
+
+        // Apenas executa bloco caso haja um arquivo requisitado
+        if( !file ) break handleFile;
+
+        // Define cabeçaho de tipo do conteúdo
+        response.setHeader( 'Content-Type', m.mime.lookup( file ) );
+
+        // Captura conteúdo do arquivo alvo
+        let content = await m.fileSystem.readFile( path );
+
+        // Inseri conteúdo do arquivo alvo
+        response.write( content );
+      }
     }
+
+    // Envio do corpo da resposta
+    response.end();
   }
 
   /// Redireciona requisição para servidor de https

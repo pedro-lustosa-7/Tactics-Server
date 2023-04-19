@@ -15,27 +15,26 @@ defineProperties: {
   router.allowedMethods = [ 'GET' ];
 
   // Realiza ação em função do endereço passado
-  router.route = function ( method, path ) {
+  router.route = function ( method, fullPath ) {
     // Validação
-    if( m.app.isInDevelopment ) m.oAssert( [ method, path ].every( parameter => parameter && typeof parameter == 'string' ) );
+    if( m.app.isInDevelopment ) m.oAssert( [ method, fullPath ].every( parameter => parameter && typeof parameter == 'string' ) );
 
     // Retorna promessa com ação de roteamento a ser feita
     return new Promise( function( resolve, reject ) {
       // Identificadores
-      var sitePath = m.uri.siteRoot + path,
+      var queryStringIndex = fullPath.indexOf( '?' ),
+          path = fullPath.slice( 0, queryStringIndex == -1 ? fullPath.length : queryStringIndex ),
+          sitePath = m.uri.siteRoot + path,
           redirectResult, checkPathExecution;
 
       // Caso método passado não seja suportado por nenhuma operação de roteamento, indica isso
-      if( !router.allowedMethods.includes( method ) ) return resolve( { status: 405 } );
+      if( !router.allowedMethods.includes( method.toUpperCase() ) ) return resolve( { status: 405 } );
 
-      // Tenta acessar diretório ou arquivo passado
-      m.fileSystem.stat( sitePath, ( error, stats ) => ( checkPathExecution = checkPath( error, stats ) ).next() );
+      // Tenta acessar diretório ou arquivo passado, e caso ele não seja acessível indica que página de arquivo não encontrado deve ser enviada
+      m.fileSystem.stat( sitePath ).then( stats => ( checkPathExecution = checkPath( stats ) ).next(), error => resolve( { status: 404 } ) );
 
       // Verifica existência de caminho passado
-      function * checkPath( error, stats ) {
-        // Caso caminho não seja acessível, indica que página de arquivo não encontrado deve ser enviada
-        if( error ) return resolve( { status: 404 } );
-
+      function * checkPath( stats ) {
         // Trata diretórios
         adjustDirectories: {
           // Apenas executa bloco caso caminho seja um diretório
@@ -80,45 +79,36 @@ defineProperties: {
   }
 
   // Verifica arquivo padrão a ser servido para diretório passado
-  router.checkFileToSend = function ( path ) {
+  router.checkFileToSend = async function ( path ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.oAssert( typeof path == 'string' );
       m.oAssert( path.endsWith( '/' ) );
     }
 
-    // Retorna promessa com nome do arquivo a ser servido
-    return new Promise( function ( resolve, reject ) {
-      // Identificadores
-      var sitePath = m.uri.siteRoot + path,
-          allowedFilesToSend = router.directoryIndex;
+    // Identificadores
+    var sitePath = m.uri.siteRoot + path,
+        allowedFilesToSend = router.directoryIndex;
 
-      // Adiciona ao arranjo de arquivos possíveis a serem servidos eventuais arquivos personalizados do diretório passado
-      switch( path ) {
-        // Para o diretório do jogo
-        case '/game/':
-          // Prioriza envio de 'tactics-game.html'
-          allowedFilesToSend.unshift( 'tactics-game.html' );
+    // Adiciona ao arranjo de arquivos possíveis a serem servidos eventuais arquivos personalizados do diretório passado
+    switch( path ) {
+      // Para o diretório do jogo
+      case '/game/':
+        // Prioriza envio de 'tactics-game.html'
+        allowedFilesToSend.unshift( 'tactics-game.html' );
 
-          // Encerra operação
-          break;
-      }
+        // Encerra operação
+        break;
+    }
 
-      // Captura arquivos no diretório passado, e identifica qual deve ser servido
-      m.fileSystem.readdir( sitePath, checkDirectoryIndex );
+    // Captura arquivos no diretório passado, e identifica qual deve ser servido
+    let filesInDir = await m.fileSystem.readdir( sitePath );
 
-      // Identifica qual arquivo deve ser servido, dentre os no diretório alvo
-      function checkDirectoryIndex( error, filesInDir ) {
-        // Não executa função caso tenha havido um erro
-        if( error ) return reject( error );
+    // Retorna nome do arquivo a ser servido no diretório acessado, caso exista
+    for( let file of allowedFilesToSend )
+      if( filesInDir.includes( file ) ) return sitePath + file;
 
-        // Retorna nome do arquivo a ser servido no diretório acessado, caso exista
-        for( let file of allowedFilesToSend )
-          if( filesInDir.includes( file ) ) return resolve( sitePath + file );
-
-        // Indica que nenhum arquivo deve ser por padrão servido
-        return resolve( false );
-      }
-    } );
+    // Indica que nenhum arquivo deve ser por padrão servido
+    return false;
   }
 }

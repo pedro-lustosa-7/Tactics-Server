@@ -1,20 +1,21 @@
 // Módulos
 
-/// Embutidos no Node
-export * as fileSystem from 'node:fs';
+/// Do Node
+export * as fileSystem from 'node:fs/promises';
 export * as http from 'node:http';
 export * as http2 from 'node:http2';
 export * as url from 'node:url';
+export * as crypto from 'node:crypto';
 
-/// Configurações
-
-//// Do Node
+/// De utilitários externos
+export * as dotenv from 'dotenv';
 export * as mime from 'es-mime-types';
 
-//// Utilitários
+/// De utilitários internos
 export { oAssert } from './config/vendors/utils/assert.mjs';
 
-//// Do servidor
+/// Do servidor
 export { app } from './config/app.mjs';
 export { uri } from './config/uri.mjs';
 export { router } from './config/router.mjs';
+export { session } from './config/session.mjs';

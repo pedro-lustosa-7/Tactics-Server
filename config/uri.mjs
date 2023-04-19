@@ -14,6 +14,9 @@ defineProperties: {
   // Raiz do site
   uri.siteRoot = m.app.isInDevelopment ? '/home/pedro/Projetos/Web/tactics' : '/var/www/html';
 
+  // Diretório de sessões
+  uri.sessionsDir = '/tmp/tactics-sessions';
+
   // Caminhos para certificados
   uri.certificates = {};
 

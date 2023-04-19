@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "dotenv": "^16.0.3",
     "es-mime-types": "^0.1.4"
   }
 }
