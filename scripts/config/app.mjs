@@ -43,10 +43,7 @@ defineProperties: {
             cert: await m.fileSystem.readFile( m.uri.certificates.ssl )
           } );
 
-      // Adiciona evento para gerenciar sessões
-      server.addListener( 'request', ( request, response ) => m.session.fetch( request ) ? null : m.session.create( request, response ) );
-
-      // Adiciona evento para definição da resposta padrão
+      // Evento para processamento de requisições
       server.addListener( 'request', servers.proccessRequest );
 
       // Escuta conexões
@@ -97,6 +94,12 @@ defineProperties: {
       m.oAssert( request instanceof m.http2.Http2ServerRequest );
       m.oAssert( response instanceof m.http2.Http2ServerResponse );
     }
+
+    // Verifica autenticação de acesso
+    await m.auth.check( request, response );
+
+    // Não continua processamento se requisição estiver encerrada
+    if( response.finished ) return;
 
     // Identificadores
     var { status, path } = await m.router.route( request.headers[ ':method' ], request.headers[ ':path' ] );

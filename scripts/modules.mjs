@@ -10,6 +10,7 @@ export * as crypto from 'node:crypto';
 /// De utilitários externos
 export * as dotenv from 'dotenv';
 export * as mime from 'es-mime-types';
+export { default as bcrypt } from "bcrypt";
 
 /// De utilitários internos
 export { oAssert } from './config/vendors/utils/assert.mjs';
@@ -18,4 +19,5 @@ export { oAssert } from './config/vendors/utils/assert.mjs';
 export { app } from './config/app.mjs';
 export { uri } from './config/uri.mjs';
 export { router } from './config/router.mjs';
+export { auth } from './config/auth.mjs';
 export { session } from './config/session.mjs';

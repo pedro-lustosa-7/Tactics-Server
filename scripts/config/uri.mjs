@@ -20,6 +20,9 @@ defineProperties: {
   // Caminhos para certificados
   uri.certificates = {};
 
+  // Caminhos para autenticações
+  uri.auth = {};
+
   // Atribuição de propriedades de 'certificates'
   let certificates = uri.certificates;
 
@@ -28,4 +31,10 @@ defineProperties: {
 
   /// Chave do certificado de SSL
   certificates.sslKey = m.app.isInDevelopment ? `${ uri.serverRoot }/misc/ssl/private.pem` : `/etc/letsencrypt/live/${ m.app.names.canonical }/privkey.pem`;
+
+  // Atribuição de propriedades de 'auth'
+  let auth = uri.auth;
+
+  /// Autenticação de acesso
+  auth.access = `${ uri.serverRoot }/misc/auth/access.txt`;
 }

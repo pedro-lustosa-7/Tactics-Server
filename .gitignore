@@ -1,2 +1,5 @@
 # Diretório para dependências externas
 /node_modules
+
+# Diretório com senhas de autorização
+/misc/auth

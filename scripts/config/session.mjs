@@ -36,8 +36,6 @@ defineProperties: {
     // Inclui cabeçalho de cookie
     response.setHeader( 'Set-Cookie', `tactics-session=${ sessionId }` );
 
-    console.log( `Create: ${ sessionId }` );
-
     // Cria arquivo da sessão
     await m.fileSystem.writeFile( `${ sessionsDir }/${ sessionId }.json`, JSON.stringify( userData ) );
 
@@ -53,8 +51,6 @@ defineProperties: {
     // Identificadores
     var serverCookie = request.headers?.cookie.split( ';' ).find( cookie => cookie.startsWith( 'tactics-session=' ) ),
         sessionId = serverCookie?.slice( serverCookie.indexOf( '=' ) + 1 );
-
-    console.log( `Fetch: ${ sessionId }` );
 
     // Retorna id da sessão, ou indica que ele não foi encontrado
     return sessionId || false;
