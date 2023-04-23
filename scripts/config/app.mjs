@@ -95,11 +95,21 @@ defineProperties: {
       m.oAssert( response instanceof m.http2.Http2ServerResponse );
     }
 
-    // Verifica autenticação de acesso
-    await m.auth.check( request, response );
+    // Identificadores
+    var requestURL = new m.url.URL( `${ request.scheme }://${ request.authority }${ request.url }` ),
+        { searchParams } = requestURL;
+
+    // Verifica autenticação de acesso, e captura nome do usuário autenticado
+    let userName = await m.auth.check( request, response, searchParams );
 
     // Não continua processamento se requisição estiver encerrada
-    if( response.finished ) return;
+    if( response.writableEnded ) return;
+
+    // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
+    if( userName ) await m.user.touch( userName, request );
+
+    // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
+    await m.session.touch( request, response, userName );
 
     // Identificadores
     var { status, path } = await m.router.route( request.headers[ ':method' ], request.headers[ ':path' ] );
@@ -158,7 +168,7 @@ defineProperties: {
 
     // Envia cabeçalho para redirecionamento
     response.writeHead( 301, {
-      Location: `https://${ requestURL.hostname }${ requestPort }${ requestURL.pathname }`
+      Location: `https://${ requestURL.hostname }${ requestPort }${ requestURL.pathname }${ requestURL.search }`
     } );
 
     // Finaliza resposta

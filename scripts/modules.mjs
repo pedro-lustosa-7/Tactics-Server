@@ -20,4 +20,6 @@ export { app } from './config/app.mjs';
 export { uri } from './config/uri.mjs';
 export { router } from './config/router.mjs';
 export { auth } from './config/auth.mjs';
+export { user } from './config/user.mjs';
 export { session } from './config/session.mjs';
+export { language } from './config/language.mjs';
