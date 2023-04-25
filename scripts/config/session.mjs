@@ -83,11 +83,23 @@ defineProperties: {
     var { sessionsDir } = m.uri,
         sessionId = m.crypto.randomUUID(),
         sessionFile = `${ sessionsDir }/${ sessionId }.json`,
+        userAgentData = m.UAParser( request.headers[ 'user-agent' ] ),
         sessionData = {
           user: userName || 'guest',
           language: userName ? ( await m.user.get( userName ) ).language : m.language.setDefault( request ),
           ip: request.socket.remoteAddress,
-          finalIp: request.headers[ 'x-forwarded-for' ] ?? null
+          finalIp: request.headers[ 'x-forwarded-for' ] ?? null,
+          accessDate: ( new Date() ).oToUTCDate( true, true ),
+          browser: {
+            name: userAgentData.browser.name, version: userAgentData.browser.major
+          },
+          os: {
+            name: userAgentData.os.name, version: userAgentData.os.version
+          },
+          device: {
+            type: userAgentData.device.type ?? 'desktop'
+          },
+          actions: []
         };
 
     // Cria arquivo da sessão

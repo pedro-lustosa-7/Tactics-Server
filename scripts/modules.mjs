@@ -11,9 +11,11 @@ export * as crypto from 'node:crypto';
 export * as dotenv from 'dotenv';
 export * as mime from 'es-mime-types';
 export { default as bcrypt } from "bcrypt";
+export { UAParser } from "ua-parser-js";
 
 /// De utilitários internos
 export { oAssert } from './config/vendors/utils/assert.mjs';
+import './config/vendors/utils/to-utc-date.mjs';
 
 /// Do servidor
 export { app } from './config/app.mjs';
