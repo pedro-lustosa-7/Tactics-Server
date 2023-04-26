@@ -145,15 +145,37 @@ defineProperties: {
     return JSON.parse( sessionData );
   }
 
+  // Adiciona novos dados à sessão passada
+  session.set = async function ( sessionId, dataObject ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( sessionId && typeof sessionId == 'string' );
+      m.assert( dataObject?.constructor == Object );
+    }
+
+    // Identificadores
+    var { sessionsDir } = m.uri,
+        sessionFile = sessionsDir + `/${ sessionId }.json`,
+        sessionData = await session.get( sessionId );
+
+    // Itera por propriedades do objeto passado
+    for( let property in dataObject ) {
+      // Identificadores
+      let value = dataObject[ property ];
+    }
+
+    // Retorna id da sessão
+    return sessionId;
+  }
+
   // Registra conteúdo da sessão passada no arquivo de logs de sessões
   session.log = async function( sessionId ) {
     // Validação
     if( m.ap.isInDevelopment ) m.assert( sessionId && typeof sessionId == 'string' );
 
     // Identificadores
-    var { sessionsDir, sessionsLog } = m.uri,
-        sessionFile = sessionsDir + `/${ sessionId }.json`,
-        sessionData = JSON.parse( await m.fileSystem.readFile( sessionFile, 'utf8' ) ),
+    var { sessionsLog } = m.uri,
+        sessionData = await session.get( sessionId ),
         deviceName = sessionData.device.type[ 0 ].toUpperCase() + sessionData.device.type.slice( 1 ),
         logText = '';
 
@@ -181,6 +203,17 @@ defineProperties: {
 
     // Inseri texto do log no arquivo de log de sessões
     return m.fileSystem.appendFile( sessionsLog, logText );
+  }
+
+  // Adiciona ação alvo a dados da sessão alvo, caso ainda não exista lá
+  session.addAction = async function( sessionId, actionName ) {
+    // Validação
+    if( m.app.isInDevelopment ) m.assert( [ sessionId, actionName ].every( value => value && typeof value == 'string' ) );
+
+    // Identificadores
+    var { sessionsDir } = m.uri,
+        sessionFile = sessionsDir + `/${ sessionId }.json`,
+        sessionData = await session.get( sessionId );
   }
 
   // Remove sessões segundo o tempo desde que seu arquivo foi acessado pela última vez
