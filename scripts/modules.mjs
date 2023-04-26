@@ -1,7 +1,9 @@
 // Módulos
 
 /// Do Node
+export { default as assert } from 'node:assert';
 export * as fileSystem from 'node:fs/promises';
+export * as path from 'node:path';
 export * as http from 'node:http';
 export * as http2 from 'node:http2';
 export * as url from 'node:url';
@@ -14,7 +16,6 @@ export { default as bcrypt } from "bcrypt";
 export { UAParser } from "ua-parser-js";
 
 /// De utilitários internos
-export { oAssert } from './config/vendors/utils/assert.mjs';
 import './config/vendors/utils/to-utc-date.mjs';
 
 /// Do servidor

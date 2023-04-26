@@ -15,10 +15,10 @@ defineProperties: {
   auth.check = async function ( request, response, searchParams, realm = 'access' ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( request instanceof m.http2.Http2ServerRequest );
-      m.oAssert( response instanceof m.http2.Http2ServerResponse );
-      m.oAssert( !searchParams || searchParams instanceof m.url.URLSearchParams );
-      m.oAssert( auth.realms.includes( realm ) );
+      m.assert( request instanceof m.http2.Http2ServerRequest );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( !searchParams || searchParams instanceof m.url.URLSearchParams );
+      m.assert( auth.realms.includes( realm ) );
     }
 
     // Não executa função caso acesso global ao site seja permitido e tenha sido explicitado na requisição
@@ -59,8 +59,8 @@ defineProperties: {
   auth.require = function ( response, realm = 'access' ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( response instanceof m.http2.Http2ServerResponse );
-      m.oAssert( auth.realms.includes( realm ) );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( auth.realms.includes( realm ) );
     }
 
     // Define status da resposta
@@ -90,7 +90,7 @@ defineProperties: {
   // Lê arquivo de autenticação, e retorna dados em um arranjo
   auth.parseFile = async function ( realm = 'access' ) {
     // Validação
-    if( m.app.isInDevelopment ) m.oAssert( auth.realms.includes( realm ) );
+    if( m.app.isInDevelopment ) m.assert( auth.realms.includes( realm ) );
 
     // Identificadores
     var authFile = m.uri.auth[ realm ],

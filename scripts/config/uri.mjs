@@ -20,6 +20,9 @@ defineProperties: {
   // Diretório de sessões
   uri.sessionsDir = '/tmp/tactics-sessions';
 
+  // Arquivo para log de sessões
+  uri.sessionsLog = `${ uri.siteRoot }/game/users-log.txt`;
+
   // Caminhos para certificados
   uri.certificates = {};
 

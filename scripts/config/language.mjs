@@ -14,7 +14,7 @@ defineProperties: {
   // Define língua padrão a ser usada para o site
   language.setDefault = function ( request ) {
     // Validação
-    if( m.app.isInDevelopment ) m.oAssert( !request || request instanceof m.http2.Http2ServerRequest );
+    if( m.app.isInDevelopment ) m.assert( !request || request instanceof m.http2.Http2ServerRequest );
 
     // Identificadores
     var preferredLanguage = language.available[ 0 ],

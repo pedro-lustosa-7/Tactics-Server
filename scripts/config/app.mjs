@@ -12,7 +12,7 @@ defineProperties: {
   m.dotenv.config();
 
   // Lança erro caso variável de ambiente do Node não tenha sido definida
-  m.oAssert( process.env[ 'NODE_ENV' ] );
+  m.assert( process.env[ 'NODE_ENV' ] );
 
   // Nomes dos servidores
   app.names = {};
@@ -91,8 +91,8 @@ defineProperties: {
   appServers.proccessRequest = async function ( request, response ) {
     // Validação
     if( app.isInDevelopment ) {
-      m.oAssert( request instanceof m.http2.Http2ServerRequest );
-      m.oAssert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http2.Http2ServerRequest );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
     }
 
     // Identificadores
@@ -155,8 +155,8 @@ defineProperties: {
   appServers.redirectToHttps = function ( request, response ) {
     // Validação
     if( app.isInDevelopment ) {
-      m.oAssert( request instanceof m.http.IncomingMessage );
-      m.oAssert( response instanceof m.http.ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
     }
 
     // Identificadores

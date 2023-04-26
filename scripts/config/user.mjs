@@ -12,8 +12,8 @@ defineProperties: {
   user.touch = async function ( userName, request ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( userName && typeof userName == 'string' );
-      m.oAssert( !request || request instanceof m.http2.Http2ServerRequest );
+      m.assert( userName && typeof userName == 'string' );
+      m.assert( !request || request instanceof m.http2.Http2ServerRequest );
     }
 
     // Identificadores
@@ -44,8 +44,8 @@ defineProperties: {
   user.create = async function ( userName, request ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( userName && typeof userName == 'string' );
-      m.oAssert( !request || request instanceof m.http2.Http2ServerRequest );
+      m.assert( userName && typeof userName == 'string' );
+      m.assert( !request || request instanceof m.http2.Http2ServerRequest );
     }
 
     // Identificadores
@@ -66,7 +66,7 @@ defineProperties: {
   // Retorna dados do usuário passado
   user.get = async function ( userName ) {
     // Validação
-    if( m.app.isInDevelopment ) m.oAssert( userName && typeof userName == 'string' );
+    if( m.app.isInDevelopment ) m.assert( userName && typeof userName == 'string' );
 
     // Identificadores
     var { usersDir } = m.uri,

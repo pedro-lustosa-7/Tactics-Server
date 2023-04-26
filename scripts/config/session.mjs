@@ -11,6 +11,15 @@ defineProperties: {
   // Nome dos cookies de sessões
   session.cookieName = 'tasn';
 
+  // Tempo máximo em que cookies de sessão devem permanecer registrados no navegador, em segundos
+  session.cookieMaxAge = 60 * 60 * 24;
+
+  // Tempo para expiração de uma sessão por inatividade, em milissegundos
+  session.expirationTime = 1000 * 60 * 60;
+
+  // Tempo para cada verificação de sessões que expiraram, em milissegundos
+  session.filterTime = 1000 * 60 * 5;
+
   // Inicia configurações para gerenciar sessões
   session.init = async function () {
     // Identificadores
@@ -18,12 +27,17 @@ defineProperties: {
 
     // Cria diretório de sessões, caso ainda não exista
     await m.fileSystem.mkdir( sessionsDir, { recursive: true } );
+
+    // Monitora acesso a sessões, e remove sessões expiradas
+    setInterval( session.filter, session.filterTime );
   }
 
   // Busca id da sessão atual
   session.fetch = function ( request ) {
     // Validação
-    if( m.app.isInDevelopment ) m.oAssert( request instanceof m.http2.Http2ServerRequest );
+    if( m.app.isInDevelopment ) m.assert( request instanceof m.http2.Http2ServerRequest );
+
+    debugger;
 
     // Identificadores
     var serverCookie = request.headers.cookie?.split( ';' ).find( cookie => cookie.startsWith( `${ session.cookieName }=` ) ),
@@ -37,9 +51,9 @@ defineProperties: {
   session.touch = async function ( request, response, userName ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( request instanceof m.http2.Http2ServerRequest );
-      m.oAssert( response instanceof m.http2.Http2ServerResponse );
-      m.oAssert( !userName || typeof userName == 'string' );
+      m.assert( request instanceof m.http2.Http2ServerRequest );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( !userName || typeof userName == 'string' );
     }
 
     // Identificadores
@@ -53,12 +67,13 @@ defineProperties: {
     try {
       // Identificadores
       let sessionFile = `${ sessionsDir }/${ sessionId }.json`,
-          fileStats = await m.fileSystem.stat( sessionFile ),
-          modifiedDate = fileStats.mtime,
-          accessDate = new Date();
+          sessionData = await session.get( sessionId );
 
-      // Realiza alteração da data de acesso do arquivo da sessão
-      await m.fileSystem.utimes( sessionFile, accessDate, modifiedDate );
+      // Ajusta data de último acesso da sessão
+      sessionData.accessDate.last = ( new Date() ).oToUTCDate( true, true );
+
+      // Inseri no arquivo da sessão seus dados atualizados
+      await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
     }
     // Para caso arquivo da sessão ainda não exista
     catch( error ) {
@@ -74,9 +89,9 @@ defineProperties: {
   session.create = async function ( request, response, userName ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( request instanceof m.http2.Http2ServerRequest );
-      m.oAssert( response instanceof m.http2.Http2ServerResponse );
-      m.oAssert( !userName || typeof userName == 'string' );
+      m.assert( request instanceof m.http2.Http2ServerRequest );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( !userName || typeof userName == 'string' );
     }
 
     // Identificadores
@@ -88,13 +103,17 @@ defineProperties: {
           user: userName || 'guest',
           language: userName ? ( await m.user.get( userName ) ).language : m.language.setDefault( request ),
           ip: request.socket.remoteAddress,
-          finalIp: request.headers[ 'x-forwarded-for' ] ?? null,
-          accessDate: ( new Date() ).oToUTCDate( true, true ),
+          finalIp: request.headers[ 'x-forwarded-for' ]?.replace( /,.*/, '' ) ?? null,
+          accessDate: {
+            first: ( new Date() ).oToUTCDate( true, true )
+          },
           browser: {
-            name: userAgentData.browser.name, version: userAgentData.browser.major
+            name: userAgentData.browser.name,
+            version: userAgentData.browser.major
           },
           os: {
-            name: userAgentData.os.name, version: userAgentData.os.version
+            name: userAgentData.os.name,
+            version: userAgentData.os.version
           },
           device: {
             type: userAgentData.device.type ?? 'desktop'
@@ -106,7 +125,7 @@ defineProperties: {
     await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
 
     // Inclui cabeçalho de cookie
-    response.setHeader( 'Set-Cookie', `${ session.cookieName }=${ sessionId }` );
+    response.setHeader( 'Set-Cookie', `${ session.cookieName }=${ sessionId }; Secure; HttpOnly; Max-Age=${ session.cookieMaxAge }` );
 
     // Retorna id da sessão
     return sessionId;
@@ -115,7 +134,7 @@ defineProperties: {
   // Retorna dados da sessão passada
   session.get = async function ( sessionId ) {
     // Validação
-    if( m.app.isInDevelopment ) m.oAssert( sessionId && typeof sessionId == 'string' );
+    if( m.app.isInDevelopment ) m.assert( sessionId && typeof sessionId == 'string' );
 
     // Identificadores
     var { sessionsDir } = m.uri,
@@ -124,5 +143,85 @@ defineProperties: {
 
     // Retorna dados da sessão em um objeto literal
     return JSON.parse( sessionData );
+  }
+
+  // Registra conteúdo da sessão passada no arquivo de logs de sessões
+  session.log = async function( sessionId ) {
+    // Validação
+    if( m.ap.isInDevelopment ) m.assert( sessionId && typeof sessionId == 'string' );
+
+    // Identificadores
+    var { sessionsDir, sessionsLog } = m.uri,
+        sessionFile = sessionsDir + `/${ sessionId }.json`,
+        sessionData = JSON.parse( await m.fileSystem.readFile( sessionFile, 'utf8' ) ),
+        deviceName = sessionData.device.type[ 0 ].toUpperCase() + sessionData.device.type.slice( 1 ),
+        logText = '';
+
+    // Adiciona informação sobre usuário
+    logText += `User: ${ sessionData.user }\n`;
+
+    // Adiciona informação sobre IP do usuário
+    logText += `  IP: ${ sessionData.finalIP ?? sessionData.ip }${ sessionData.finalIP ? ` ( Proxy: ${ sessionData.ip } )` : '' }\n`;
+
+    // Adiciona informação sobre ambiente do usuário
+    logText += '  Environment: ' +
+      `${ deviceName } – ${ sessionData.os.name } ${ sessionData.os.version } – ${ sessionData.browser.name } ${ sessionData.browser.version }\n`;
+
+    // Adiciona informação sobre data de primeiro acesso
+    logText += `  Access Date: ${ sessionData.accessDate.first }`;
+
+    // Caso haja uma data de último acesso, complementa informação sobre data de primeiro acesso
+    if( sessionData.accessDate.last ) logText += ` (First); ${ sessionData.accessDate.last } (Last)`;
+
+    // Adiciona quebra de linha à fileira de datas de acesso
+    logText += `\n`;
+
+    // Adiciona ações feitas pelo usuário durante a sessão
+    logText += `  Actions: ${ sessionData.actions.reduce( ( accumulator, current ) => accumulator += current + '; ', '' ).slice( 0, -2 ) }\n\n`;
+
+    // Inseri texto do log no arquivo de log de sessões
+    return m.fileSystem.appendFile( sessionsLog, logText );
+  }
+
+  // Remove sessões segundo o tempo desde que seu arquivo foi acessado pela última vez
+  session.filter = async function () {
+    // Identificadores
+    var { sessionsDir } = m.uri,
+        sessionFiles = await m.fileSystem.readdir( sessionsDir );
+
+    // Itera por arquivos encontrados no diretório de sessões
+    for( let file of sessionFiles ) {
+      // Identificadores
+      let filePath = m.path.join( sessionsDir, file ),
+          fileStats = await m.fileSystem.stat( filePath );
+
+      // Filtra diretórios
+      if( fileStats.isDirectory() ) continue;
+
+      // Filtra arquivos que não sejam '.json'
+      if( m.path.extname( file ) != '.json' ) continue;
+
+      // Filtra arquivos cuja data de acesso ainda esteja fora do tempo de expiração
+      if( Date.now() - fileStats.atimeMs < session.expirationTime ) continue;
+
+      // Remove arquivo alvo
+      await session.remove( m.path.basename( filePath, '.json' ) );
+    }
+  }
+
+  // Remove sessão de ID passado
+  session.remove = async function( sessionId, isToLog = false ) {
+    // Validação
+    if( m.ap.isInDevelopment ) m.assert( sessionId && typeof sessionId == 'string' );
+
+    // Identificadores
+    var { sessionsDir } = m.uri,
+        sessionFile = sessionsDir + `/${ sessionId }.json`;
+
+    // Caso tenha sido explicitado o registro do conteúdo da sessão, antes da remoção o adiciona ao arquivo de logs
+    if( isToLog ) await this.log( sessionId );
+
+    // Remove arquivo relacionado à sessão
+    return m.fileSystem.unlink( sessionFile );
   }
 }

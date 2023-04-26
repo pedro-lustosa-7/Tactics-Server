@@ -17,7 +17,7 @@ defineProperties: {
   // Realiza ação em função do endereço passado
   router.route = function ( method, fullPath ) {
     // Validação
-    if( m.app.isInDevelopment ) m.oAssert( [ method, fullPath ].every( parameter => parameter && typeof parameter == 'string' ) );
+    if( m.app.isInDevelopment ) m.assert( [ method, fullPath ].every( parameter => parameter && typeof parameter == 'string' ) );
 
     // Retorna promessa com ação de roteamento a ser feita
     return new Promise( function( resolve, reject ) {
@@ -63,8 +63,8 @@ defineProperties: {
   router.checkRedirect = function ( path ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( typeof path == 'string' );
-      m.oAssert( path.endsWith( '/' ) );
+      m.assert( typeof path == 'string' );
+      m.assert( path.endsWith( '/' ) );
     }
 
     // Verificação de redirecionamento
@@ -82,8 +82,8 @@ defineProperties: {
   router.checkFileToSend = async function ( path ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.oAssert( typeof path == 'string' );
-      m.oAssert( path.endsWith( '/' ) );
+      m.assert( typeof path == 'string' );
+      m.assert( path.endsWith( '/' ) );
     }
 
     // Identificadores
