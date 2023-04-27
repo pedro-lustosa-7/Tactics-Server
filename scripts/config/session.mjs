@@ -33,15 +33,40 @@ defineProperties: {
   }
 
   // Busca id da sessão atual
-  session.fetch = function ( request, index = 0 ) {
+  session.fetch = function ( request, response, index = 0 ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( request instanceof m.http2.Http2ServerRequest );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
       m.assert( Number.isInteger( index ) && index >= 0 );
     }
 
     // Identificadores
-    var serverCookies = request.headers.cookie?.split( ';' ).filter( cookie => cookie.trim().startsWith( `${ this.cookieName }=` ) ),
+    var serverCookies = ( function () {
+          // Procura por cookie de sessão no cabeçalho 'Set-Cookie'
+          findInResponse: {
+            // Não executa bloco caso índice seja maior que 0
+            if( index ) break findInResponse;
+
+            // Identificadores
+            let responseCookies = response.getHeader( 'Set-Cookie' );
+
+            // Para caso valor de 'Set-Cookie' seja uma string
+            if( typeof responseCookies == 'string' ) {
+              // Caso cookie seja o da sessão, retorna-o em um arranjo
+              if( responseCookies.startsWith( `${ this.cookieName }=` ) ) return [ responseCookies ];
+            }
+
+            // Para caso valor de 'Set-Cookie' seja um arranjo
+            else if( Array.isArray( responseCookies ) ) {
+              // Caso cookie de sessão exista dentro do arranjo, retorna-o
+              if( responseCookies = responseCookies.find( cookie => cookie.startsWith( `${ this.cookieName }=` ) ) ) return [ responseCookies ];
+            }
+          }
+
+          // Retorna eventuais cookies da sessão passados pelo navegador
+          return request.headers.cookie?.split( ';' ).filter( cookie => cookie.trim().startsWith( `${ this.cookieName }=` ) );
+        } ).call( this ),
         serverCookie = serverCookies?.[ index ],
         sessionId = serverCookie?.slice( serverCookie.indexOf( '=' ) + 1 );
 
@@ -60,7 +85,7 @@ defineProperties: {
     }
 
     // Identificadores
-    var sessionId = this.fetch( request, index );
+    var sessionId = this.fetch( request, response, index );
 
     // Caso ainda não haja um ID de sessão, cria-o
     if( !sessionId ) return this.create( request, response, userName );
@@ -153,24 +178,8 @@ defineProperties: {
         sessionFile = sessionsDir + `/${ sessionId }.json`,
         sessionData = await this.get( sessionId );
 
-    // Itera por propriedades do objeto passado
-    for( let property in dataObject ) {
-      // Identificadores
-      let value = dataObject[ property ],
-          propertyPath = property.split( '.' ),
-          firstProperties = propertyPath.slice( 0, -1 ),
-          lastProperty = propertyPath.slice( -1 ).pop(),
-          targetObject = firstProperties.reduce( function ( accumulator, current ) {
-            // Caso propriedade atual não exista no acumulador, cria-a
-            accumulator[ current ] ??= {};
-
-            // Atualiza valor do acumulador para o da propriedade atual
-            return accumulator[ current ];
-          }, sessionData );
-
-      // Atribui valor à propriedade alvo
-      targetObject[ lastProperty ] = value;
-    }
+    // Atribui propriedades passadas a dados da sessão
+    Object.oSetProperties( sessionData, dataObject );
 
     // Inseri no arquivo da sessão seus dados atualizados
     await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
@@ -217,15 +226,28 @@ defineProperties: {
   }
 
   // Adiciona ação alvo a dados da sessão alvo, caso ainda não exista lá
-  // session.addAction = async function( sessionId, actionName ) {
-  //   // Validação
-  //   if( m.app.isInDevelopment ) m.assert( [ sessionId, actionName ].every( value => value && typeof value == 'string' ) );
+  session.addAction = async function( sessionId, actionName ) {
+    // Validação
+    if( m.app.isInDevelopment ) m.assert( [ sessionId, actionName ].every( value => value && typeof value == 'string' ) );
 
-  //   // Identificadores
-  //   var { sessionsDir } = m.uri,
-  //       sessionFile = sessionsDir + `/${ sessionId }.json`,
-  //       sessionData = await session.get( sessionId );
-  // }
+    // Identificadores
+    var { sessionsDir } = m.uri,
+        sessionFile = sessionsDir + `/${ sessionId }.json`,
+        sessionData = await this.get( sessionId ),
+        { actions } = sessionData;
+
+    // Não realiza operação caso ação já exista no arranjo de ações
+    if( actions.includes( actionName ) ) return sessionId;
+
+    // Inclui ação no arranjo de ações
+    actions.push( actionName );
+
+    // Atualiza conteúdo do arquivo de sessões
+    await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
+
+    // Retorna id da sessão
+    return sessionId;
+  }
 
   // Remove sessões segundo o tempo desde que seu arquivo foi acessado pela última vez
   session.filter = async function () {

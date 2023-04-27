@@ -16,6 +16,7 @@ export { default as bcrypt } from "bcrypt";
 export { UAParser } from "ua-parser-js";
 
 /// De utilitários internos
+import './config/vendors/utils/set-properties.mjs';
 import './config/vendors/utils/to-utc-date.mjs';
 import './config/vendors/utils/append-header.mjs';
 

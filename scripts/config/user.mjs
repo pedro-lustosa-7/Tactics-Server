@@ -76,4 +76,27 @@ defineProperties: {
     // Retorna dados do usuário em um objeto literal
     return JSON.parse( userData );
   }
+
+  // Adiciona novos dados ao arquivo do usuário passado
+  user.set = async function ( userName, dataObject ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( userName && typeof userName == 'string' );
+      m.assert( dataObject?.constructor == Object );
+    }
+
+    // Identificadores
+    var { usersDir } = m.uri,
+        userFile = usersDir + `/${ userName }.json`,
+        userData = await this.get( userName );
+
+    // Atribui propriedades passadas a dados do usuário
+    Object.oSetProperties( userData, dataObject );
+
+    // Inseri no arquivo do usuário seus dados atualizados
+    await m.fileSystem.writeFile( userFile, JSON.stringify( userData ) );
+
+    // Retorna dados atualizados do usuário
+    return userData;
+  }
 }

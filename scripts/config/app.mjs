@@ -105,47 +105,45 @@ defineProperties: {
     // Não continua processamento se requisição estiver encerrada
     if( response.writableEnded ) return;
 
-    // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
-    if( userName ) await m.user.touch( userName, request );
+    // Captura status e caminho da resposta
+    let { status, path: responsePath } = await m.router.route( request.headers[ ':method' ], requestPath );
 
-    // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
-    await m.session.touch( request, response, userName );
+    // Define status da resposta
+    response.statusCode = status;
 
-    // Trata requisição
-    handleRequest: {
-      // Identificadores
-      let { status, path: responsePath } = await m.router.route( request.headers[ ':method' ], requestPath );
+    // Para o caso de redirecionamentos
+    if( status.toString().startsWith( '3' ) ) {
+      // Define cabeçalho de redirecionamento
+      response.setHeader( 'Location', responsePath + queryString );
 
-      // Define status da resposta
-      response.statusCode = status;
-
-      // Para o caso de redirecionamentos
-      if( status.toString().startsWith( '3' ) ) {
-        // Define cabeçalho de redirecionamento
-        response.setHeader( 'Location', responsePath + queryString );
-
-        // Encerra tratamento da requisição
-        break handleRequest;
-      }
-
-      // Prepara eventual arquivo da requisição
-      handleFile: {
-        // Identificadores
-        let file = responsePath?.slice( responsePath.lastIndexOf( '/' ) + 1 ) || null;
-
-        // Apenas executa bloco caso haja um arquivo requisitado
-        if( !file ) break handleFile;
-
-        // Define cabeçaho de tipo do conteúdo
-        response.setHeader( 'Content-Type', m.mime.lookup( file ) );
-
-        // Captura conteúdo do arquivo alvo
-        let content = await m.fileSystem.readFile( responsePath );
-
-        // Inseri conteúdo do arquivo alvo
-        response.write( content );
-      }
+      // Encerra resposta
+      return response.end();
     }
+
+    // Captura arquivo vinculado à resposta, e seu tipo Mime
+    let file = responsePath?.slice( responsePath.lastIndexOf( '/' ) + 1 ) || null,
+        fileMime = file ? m.mime.lookup( file ) : null;
+
+    // Caso não exista um arquivo vinculado à resposta, encerra-a
+    if( !file ) return response.end();
+
+    // Define cabeçaho de tipo do conteúdo
+    response.setHeader( 'Content-Type', fileMime );
+
+    // Para caso arquivo requisitado seja um documento de HTML
+    if( fileMime == 'text/html' ) {
+      // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
+      if( userName ) await m.user.touch( userName, request );
+
+      // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
+      await m.session.touch( request, response, userName );
+    }
+
+    // Captura conteúdo do arquivo da resposta
+    let content = await m.fileSystem.readFile( responsePath );
+
+    // Inseri conteúdo do arquivo no corpo da resposta
+    response.write( content );
 
     // Envio do corpo da resposta
     response.end();
