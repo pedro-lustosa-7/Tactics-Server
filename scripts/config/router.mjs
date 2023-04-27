@@ -15,16 +15,14 @@ defineProperties: {
   router.allowedMethods = [ 'GET' ];
 
   // Realiza ação em função do endereço passado
-  router.route = function ( method, fullPath ) {
+  router.route = function ( method, path ) {
     // Validação
-    if( m.app.isInDevelopment ) m.assert( [ method, fullPath ].every( parameter => parameter && typeof parameter == 'string' ) );
+    if( m.app.isInDevelopment ) m.assert( [ method, path ].every( parameter => parameter && typeof parameter == 'string' ) );
 
     // Retorna promessa com ação de roteamento a ser feita
     return new Promise( function( resolve, reject ) {
       // Identificadores
-      var queryStringIndex = fullPath.indexOf( '?' ),
-          path = fullPath.slice( 0, queryStringIndex == -1 ? fullPath.length : queryStringIndex ),
-          sitePath = m.uri.siteRoot + path,
+      var sitePath = m.uri.siteRoot + path,
           redirectResult, checkPathExecution;
 
       // Caso método passado não seja suportado por nenhuma operação de roteamento, indica isso
@@ -88,7 +86,7 @@ defineProperties: {
 
     // Identificadores
     var sitePath = m.uri.siteRoot + path,
-        allowedFilesToSend = router.directoryIndex;
+        allowedFilesToSend = this.directoryIndex;
 
     // Adiciona ao arranjo de arquivos possíveis a serem servidos eventuais arquivos personalizados do diretório passado
     switch( path ) {

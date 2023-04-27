@@ -18,14 +18,14 @@ defineProperties: {
       m.assert( request instanceof m.http2.Http2ServerRequest );
       m.assert( response instanceof m.http2.Http2ServerResponse );
       m.assert( !searchParams || searchParams instanceof m.url.URLSearchParams );
-      m.assert( auth.realms.includes( realm ) );
+      m.assert( this.realms.includes( realm ) );
     }
 
     // Não executa função caso acesso global ao site seja permitido e tenha sido explicitado na requisição
     if( process.env[ 'GLOBAL_ACCESS' ] && Number( searchParams?.get( 'global' ) ) ) return false;
 
     // Captura dados do cabeçalho de autorização
-    var authHeaderData = auth.decodeAuthorizationHeader( request.headers.authorization );
+    var authHeaderData = this.decodeAuthorizationHeader( request.headers.authorization );
 
     // Para caso dados de autorização não existam
     if( !authHeaderData ) {
@@ -37,7 +37,7 @@ defineProperties: {
     }
 
     // Captura dados do arquivo de autenticação
-    let authFileData = await auth.parseFile( realm );
+    let authFileData = await this.parseFile( realm );
 
     // Itera por entradas de usuário
     for( let userEntry of authFileData ) {
@@ -60,7 +60,7 @@ defineProperties: {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( response instanceof m.http2.Http2ServerResponse );
-      m.assert( auth.realms.includes( realm ) );
+      m.assert( this.realms.includes( realm ) );
     }
 
     // Define status da resposta
@@ -90,7 +90,7 @@ defineProperties: {
   // Lê arquivo de autenticação, e retorna dados em um arranjo
   auth.parseFile = async function ( realm = 'access' ) {
     // Validação
-    if( m.app.isInDevelopment ) m.assert( auth.realms.includes( realm ) );
+    if( m.app.isInDevelopment ) m.assert( this.realms.includes( realm ) );
 
     // Identificadores
     var authFile = m.uri.auth[ realm ],

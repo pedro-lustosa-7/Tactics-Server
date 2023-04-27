@@ -17,6 +17,7 @@ export { UAParser } from "ua-parser-js";
 
 /// De utilitários internos
 import './config/vendors/utils/to-utc-date.mjs';
+import './config/vendors/utils/append-header.mjs';
 
 /// Do servidor
 export { app } from './config/app.mjs';

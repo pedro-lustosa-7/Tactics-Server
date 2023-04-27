@@ -97,7 +97,7 @@ defineProperties: {
 
     // Identificadores
     var requestURL = new m.url.URL( `${ request.scheme }://${ request.authority }${ request.url }` ),
-        { searchParams } = requestURL;
+        { pathname: requestPath, search: queryString, searchParams } = requestURL;
 
     // Verifica autenticação de acesso, e captura nome do usuário autenticado
     let userName = await m.auth.check( request, response, searchParams );
@@ -111,18 +111,18 @@ defineProperties: {
     // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
     await m.session.touch( request, response, userName );
 
-    // Identificadores
-    var { status, path } = await m.router.route( request.headers[ ':method' ], request.headers[ ':path' ] );
-
     // Trata requisição
     handleRequest: {
+      // Identificadores
+      let { status, path: responsePath } = await m.router.route( request.headers[ ':method' ], requestPath );
+
       // Define status da resposta
       response.statusCode = status;
 
       // Para o caso de redirecionamentos
       if( status.toString().startsWith( '3' ) ) {
         // Define cabeçalho de redirecionamento
-        response.setHeader( 'Location', path );
+        response.setHeader( 'Location', responsePath + queryString );
 
         // Encerra tratamento da requisição
         break handleRequest;
@@ -131,7 +131,7 @@ defineProperties: {
       // Prepara eventual arquivo da requisição
       handleFile: {
         // Identificadores
-        let file = path?.slice( path.lastIndexOf( '/' ) + 1 ) || null;
+        let file = responsePath?.slice( responsePath.lastIndexOf( '/' ) + 1 ) || null;
 
         // Apenas executa bloco caso haja um arquivo requisitado
         if( !file ) break handleFile;
@@ -140,7 +140,7 @@ defineProperties: {
         response.setHeader( 'Content-Type', m.mime.lookup( file ) );
 
         // Captura conteúdo do arquivo alvo
-        let content = await m.fileSystem.readFile( path );
+        let content = await m.fileSystem.readFile( responsePath );
 
         // Inseri conteúdo do arquivo alvo
         response.write( content );
