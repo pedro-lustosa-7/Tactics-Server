@@ -97,16 +97,17 @@ defineProperties: {
 
     // Identificadores
     var requestURL = new m.url.URL( `${ request.scheme }://${ request.authority }${ request.url }` ),
-        { pathname: requestPath, search: queryString, searchParams } = requestURL;
+        { pathname: requestPath, search: queryString, searchParams } = requestURL,
+        userName, sessionId;
 
     // Verifica autenticação de acesso, e captura nome do usuário autenticado
-    let userName = await m.auth.check( request, response, searchParams );
+    userName = await m.auth.check( request, response, searchParams );
 
     // Não continua processamento se requisição estiver encerrada
     if( response.writableEnded ) return;
 
     // Captura status e caminho da resposta
-    let { status, path: responsePath } = await m.router.route( request.headers[ ':method' ], requestPath );
+    let { status, path: responsePath = '' } = await m.router.route( request.headers[ ':method' ], requestPath );
 
     // Define status da resposta
     response.statusCode = status;
@@ -120,9 +121,9 @@ defineProperties: {
       return response.end();
     }
 
-    // Captura arquivo vinculado à resposta, e seu tipo Mime
-    let file = responsePath?.slice( responsePath.lastIndexOf( '/' ) + 1 ) || null,
-        fileMime = file ? m.mime.lookup( file ) : null;
+    // Identificadores relacionados ao arquivo vinculado à resposta
+    let { base: file, ext: fileExtension } = m.path.parse( responsePath ),
+        fileMime = fileExtension ? m.mime.lookup( fileExtension ) : '';
 
     // Caso não exista um arquivo vinculado à resposta, encerra-a
     if( !file ) return response.end();
@@ -130,22 +131,25 @@ defineProperties: {
     // Define cabeçaho de tipo do conteúdo
     response.setHeader( 'Content-Type', fileMime );
 
+    // Captura conteúdo do arquivo da resposta
+    let fileContent = await m.fileSystem.readFile( responsePath, 'utf8' );
+
     // Para caso arquivo requisitado seja um documento de HTML
     if( fileMime == 'text/html' ) {
       // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
       if( userName ) await m.user.touch( userName, request );
 
       // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
-      await m.session.touch( request, response, userName );
+      sessionId = await m.session.touch( request, response, userName );
+
+      // Formata arquivo
+      await m.html.parse( fileContent, { userName: userName, sessionId: sessionId } );
     }
 
-    // Captura conteúdo do arquivo da resposta
-    let content = await m.fileSystem.readFile( responsePath );
-
     // Inseri conteúdo do arquivo no corpo da resposta
-    response.write( content );
+    response.write( fileContent );
 
-    // Envio do corpo da resposta
+    // Finaliza resposta
     response.end();
   }
 

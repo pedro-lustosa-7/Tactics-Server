@@ -13,6 +13,7 @@ export * as crypto from 'node:crypto';
 export * as dotenv from 'dotenv';
 export * as mime from 'es-mime-types';
 export { default as bcrypt } from "bcrypt";
+export { JSDOM as jsDom } from "jsdom";
 export { UAParser } from "ua-parser-js";
 
 /// De utilitários internos
@@ -28,3 +29,4 @@ export { auth } from './config/auth.mjs';
 export { user } from './config/user.mjs';
 export { session } from './config/session.mjs';
 export { language } from './config/language.mjs';
+export { html } from './config/html.mjs';
