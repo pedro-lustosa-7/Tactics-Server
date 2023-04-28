@@ -128,11 +128,11 @@ defineProperties: {
     // Caso não exista um arquivo vinculado à resposta, encerra-a
     if( !file ) return response.end();
 
-    // Define cabeçaho de tipo do conteúdo
+    // Define cabeçaho 'Content-Type'
     response.setHeader( 'Content-Type', fileMime );
 
     // Captura conteúdo do arquivo da resposta
-    let fileContent = await m.fileSystem.readFile( responsePath, 'utf8' );
+    let fileContent = await m.fileSystem.readFile( responsePath );
 
     // Para caso arquivo requisitado seja um documento de HTML
     if( fileMime == 'text/html' ) {
@@ -143,8 +143,11 @@ defineProperties: {
       sessionId = await m.session.touch( request, response, userName );
 
       // Formata arquivo
-      await m.html.parse( fileContent, { userName: userName, sessionId: sessionId } );
+      fileContent = Buffer.from( await m.html.parse( fileContent.toString(), { userName: userName, sessionId: sessionId } ) );
     }
+
+    // Define cabeçaho 'Content-Length'
+    response.setHeader( 'Content-Length', Buffer.byteLength( fileContent ) );
 
     // Inseri conteúdo do arquivo no corpo da resposta
     response.write( fileContent );

@@ -21,16 +21,14 @@ defineProperties: {
       m.assert( this.realms.includes( realm ) );
     }
 
-    // Não executa função caso acesso global ao site seja permitido e tenha sido explicitado na requisição
-    if( process.env[ 'GLOBAL_ACCESS' ] && Number( searchParams?.get( 'global' ) ) ) return false;
-
-    // Captura dados do cabeçalho de autorização
-    var authHeaderData = this.decodeAuthorizationHeader( request.headers.authorization );
+    // Identificadores
+    var authHeaderData = this.decodeAuthorizationHeader( request.headers.authorization ),
+        isGlobal = process.env[ 'GLOBAL_ACCESS' ] && Number( searchParams?.get( 'global' ) );
 
     // Para caso dados de autorização não existam
     if( !authHeaderData ) {
-      // Solicita autorização
-      this.require( response, realm );
+      // Caso acesso goblal ao site não seja aplicável, solicita autorização
+      if( !isGlobal ) this.require( response, realm );
 
       // Indica que usuário não foi autenticado
       return false;
@@ -48,8 +46,8 @@ defineProperties: {
       }
     }
 
-    // Resolicita autorização
-    this.require( response, realm );
+    // Caso acesso goblal ao site não seja aplicável, resolicita autorização
+    if( !isGlobal ) this.require( response, realm );
 
     // Indica que usuário não foi autenticado
     return false;

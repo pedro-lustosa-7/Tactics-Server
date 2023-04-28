@@ -28,7 +28,10 @@ defineProperties: {
     // Cria diretório de sessões, caso ainda não exista
     await m.fileSystem.mkdir( sessionsDir, { recursive: true } );
 
-    // Monitora acesso a sessões, e remove sessões expiradas
+    // Remove sessões expiradas que foram previamente criadas pelo servidor
+    await this.filter();
+
+    // Monitora validade de sessões, de modo a remover sessões expiradas ao longo do tempo
     setInterval( this.filter.bind( this ), this.filterTime );
   }
 
@@ -92,8 +95,14 @@ defineProperties: {
 
     // Modifica arquivo da sessão alvo, quando já existente
     try {
+      // Define dados da sessão a serem atualizados
+      let dataObject = {
+        'user': userName || 'guest',
+        'accessDate.last': ( new Date() ).oToUTCDate( true, true )
+      };
+
       // Modificação do arquivo
-      await this.set( sessionId, { 'accessDate.last': ( new Date() ).oToUTCDate( true, true ) } );
+      await this.set( sessionId, dataObject );
     }
     // Para caso arquivo da sessão ainda não exista
     catch( error ) {
