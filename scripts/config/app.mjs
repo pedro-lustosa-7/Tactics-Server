@@ -96,7 +96,8 @@ defineProperties: {
     }
 
     // Identificadores
-    var requestURL = new m.url.URL( `${ request.scheme }://${ request.authority }${ request.url }` ),
+    var requestStringURL = `${ request.scheme }://${ request.authority }${ request.url }`,
+        requestURL = new m.url.URL( requestStringURL ),
         { pathname: requestPath, search: queryString, searchParams } = requestURL,
         userName, sessionId;
 
@@ -143,7 +144,12 @@ defineProperties: {
       sessionId = await m.session.touch( request, response, userName );
 
       // Formata arquivo
-      fileContent = Buffer.from( await m.html.parse( fileContent.toString(), { userName: userName, sessionId: sessionId } ) );
+      fileContent = Buffer.from( await m.html.format( fileContent.toString(), {
+        userName: userName,
+        sessionId: sessionId,
+        url: requestStringURL,
+        referrer: request.headers.referer
+      } ) );
     }
 
     // Define cabeçaho 'Content-Length'
