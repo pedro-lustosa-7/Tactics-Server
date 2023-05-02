@@ -20,6 +20,7 @@ export { UAParser } from "ua-parser-js";
 import './config/vendors/utils/set-properties.mjs';
 import './config/vendors/utils/to-utc-date.mjs';
 import './config/vendors/utils/append-header.mjs';
+import './config/vendors/utils/format-from.mjs';
 
 /// Do servidor
 export { app } from './config/app.mjs';

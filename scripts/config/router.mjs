@@ -12,21 +12,36 @@ defineProperties: {
   router.directoryIndex = [ 'index.html' ];
 
   // Define métodos suportados para operações de roteamento
-  router.allowedMethods = [ 'GET' ];
+  router.allowedMethods = [ 'GET', 'PUT' ];
 
   // Realiza ação em função do endereço passado
-  router.route = function ( method, path ) {
+  router.route = function ( request, response, path, userName ) {
     // Validação
-    if( m.app.isInDevelopment ) m.assert( [ method, path ].every( parameter => parameter && typeof parameter == 'string' ) );
+    if( m.app.isInDevelopment ) {
+      m.assert( request instanceof m.http2.Http2ServerRequest );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( path && typeof path == 'string' );
+      m.assert( !userName || typeof userName == 'string' );
+    }
 
     // Retorna promessa com ação de roteamento a ser feita
-    return new Promise( function( resolve, reject ) {
+    return new Promise( async function ( resolve, reject ) {
       // Identificadores
       var sitePath = m.uri.siteRoot + path,
+          { method } = request,
           redirectResult, checkPathExecution;
 
       // Caso método passado não seja suportado por nenhuma operação de roteamento, indica isso
-      if( !router.allowedMethods.includes( method.toUpperCase() ) ) return resolve( { status: 405 } );
+      if( !router.allowedMethods.includes( method ) ) return resolve( { status: 405 } );
+
+      // Para caso método seja o 'PUT'
+      if( method == 'PUT' ) {
+        // Caso tenha sido requisitada uma ação, retorna execução da ação
+        if( path.startsWith( '/actions/' ) ) return resolve( await router.checkAction( request, response, path.slice( '/actions/'.length ), userName ) );
+
+        // Indica que método não é suportado nas condições atuais
+        return resolve( { status: 405 } );
+      }
 
       // Tenta acessar diretório ou arquivo passado, e caso ele não seja acessível indica que página de arquivo não encontrado deve ser enviada
       m.fileSystem.stat( sitePath ).then( stats => ( checkPathExecution = checkPath( stats ) ).next(), error => resolve( { status: 404 } ) );
@@ -38,8 +53,8 @@ defineProperties: {
           // Apenas executa bloco caso caminho seja um diretório
           if( !stats.isDirectory() ) break adjustDirectories;
 
-          // Caso caminho recebido não termine com separador de diretório, adiciona-o a ele e a sua referência no site
-          if( !path.endsWith( '/' ) ) path += '/', sitePath += '/';
+          // Caso caminho recebido não termine com separador de diretório, redireciona página para sua versão com o separador
+          if( !path.endsWith( '/' ) ) return resolve( { status: 301, path: path + '/' } );
 
           // Indica eventual necessidade de redirecionar requisição para outro diretório
           if( redirectResult = router.checkRedirect( path ) ) return resolve( redirectResult );
@@ -97,6 +112,13 @@ defineProperties: {
 
         // Encerra operação
         break;
+      // Para o diretório do manual
+      case '/manual/':
+        // Prioriza envio de 'tactics-manual.html'
+        allowedFilesToSend.unshift( 'tactics-manual.html' );
+
+        // Encerra operação
+        break;
     }
 
     // Captura arquivos no diretório passado, e identifica qual deve ser servido
@@ -108,5 +130,45 @@ defineProperties: {
 
     // Indica que nenhum arquivo deve ser por padrão servido
     return false;
+  }
+
+  // Executa ação requisitada
+  router.checkAction = async function ( request, response, actionName, userName ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( request instanceof m.http2.Http2ServerRequest );
+      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( [ actionName, userName ].every( parameter => !parameter || typeof parameter == 'string' ) );
+    }
+
+    // Executa operação com base no nome da ação passada
+    switch( actionName ) {
+      // Para caso se deseje alterar o idioma do site
+      case 'change-site-lang': {
+        // Identificadores
+        let { language } = request.body;
+
+        // Caso um idioma não tenha sido passado ou não seja suportado, indica que requisição é inválida
+        if( !m.language.available.includes( language ) ) return { status: 400 };
+
+        // Captura Id da sessão
+        let sessionId = await m.session.touch( request, response, userName );
+
+        // Altera idioma da sessão atual
+        await m.session.set( sessionId, { 'language': language } );
+
+        // Indica que o requisitante alterou o idioma para o passado
+        await m.session.addAction( sessionId, `changed language to ${ language }` );
+
+        // Caso exista um usuário, altera idioma do usuário
+        if( userName ) await m.user.set( userName, { 'language': language } );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
+      // Indica que operação é inválida
+      default:
+        return { status: 400 };
+    }
   }
 }

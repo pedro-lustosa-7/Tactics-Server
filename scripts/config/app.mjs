@@ -96,70 +96,113 @@ defineProperties: {
     }
 
     // Identificadores
-    var requestStringURL = `${ request.scheme }://${ request.authority }${ request.url }`,
-        requestURL = new m.url.URL( requestStringURL ),
-        { pathname: requestPath, search: queryString, searchParams } = requestURL,
-        userName, sessionId;
+    var responseExecution = executeResponse();
 
-    // Verifica autenticação de acesso, e captura nome do usuário autenticado
-    userName = await m.auth.check( request, response, searchParams );
+    // Inicia processamento da requisição
+    responseExecution.next();
 
-    // Não continua processamento se requisição estiver encerrada
-    if( response.writableEnded ) return;
+    async function * executeResponse() {
+      // Identificadores
+      var requestStringURL = `${ request.scheme }://${ request.authority }${ request.url }`,
+          requestURL = new m.url.URL( requestStringURL ),
+          { pathname: requestPath, search: queryString, searchParams } = requestURL,
+          requestBodyChunks = [];
 
-    // Captura status e caminho da resposta
-    let { status, path: responsePath = '' } = await m.router.route( request.headers[ ':method' ], requestPath );
+      // Adiciona evento para coleta do corpo da requisição
+      request.addListener( 'data', dataChunk => requestBodyChunks.push( dataChunk ) );
 
-    // Define status da resposta
-    response.statusCode = status;
+      // Adiciona evento para prosseguir requisição após coleta de todo seu corpo
+      request.addListener( 'end', () => responseExecution.next() );
 
-    // Para o caso de redirecionamentos
-    if( status.toString().startsWith( '3' ) ) {
-      // Define cabeçalho de redirecionamento
-      response.setHeader( 'Location', responsePath + queryString );
+      // Aguarda coleta de todo corpo da requisição
+      yield;
 
-      // Encerra resposta
-      return response.end();
+      // Tenta tratar corpo da requisição
+      try {
+        // Captura corpo da requisição
+        request.body = Buffer.concat( requestBodyChunks ).toString();
+
+        // Caso requisição tenha um corpo, formata-o
+        request.body &&= request.body.oFormatFrom( request.headers[ 'content-type' ] );
+
+        // Para caso formato do corpo não seja suportado
+        if( request.body === false ) {
+          // Define 'status' da resposta como 415
+          response.statusCode = 415;
+
+          // Encerra resposta
+          return response.end();
+        }
+      }
+      // Para caso tenha ocorrido um erro durante o tratamento do corpo da requisição
+      catch( error ) {
+        // Define 'status' da resposta como 400
+        response.statusCode = 400;
+
+        // Encerra resposta
+        return response.end();
+      }
+
+      // Verifica autenticação de acesso, e captura nome do usuário autenticado
+      let userName = await m.auth.check( request, response, searchParams );
+
+      // Não continua processamento se requisição estiver encerrada
+      if( response.writableEnded ) return;
+
+      // Captura status e caminho da resposta
+      let { status, path: responsePath = '' } = await m.router.route( request, response, requestPath, userName );
+
+      // Define status da resposta
+      response.statusCode = status;
+
+      // Para o caso de redirecionamentos
+      if( status.toString().startsWith( '3' ) ) {
+        // Define cabeçalho de redirecionamento
+        response.setHeader( 'Location', responsePath + queryString );
+
+        // Encerra resposta
+        return response.end();
+      }
+
+      // Identificadores relacionados ao arquivo vinculado à resposta
+      let { base: file, ext: fileExtension } = m.path.parse( responsePath ),
+          fileMime = fileExtension ? m.mime.lookup( fileExtension ) : '';
+
+      // Caso não exista um arquivo vinculado à resposta, encerra-a
+      if( !file ) return response.end();
+
+      // Define cabeçaho 'Content-Type'
+      response.setHeader( 'Content-Type', fileMime );
+
+      // Captura conteúdo do arquivo da resposta
+      let fileContent = await m.fileSystem.readFile( responsePath );
+
+      // Para caso arquivo requisitado seja um documento de HTML
+      if( fileMime == 'text/html' ) {
+        // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
+        if( userName ) await m.user.touch( userName, request );
+
+        // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
+        let sessionId = await m.session.touch( request, response, userName );
+
+        // Formata arquivo
+        fileContent = Buffer.from( await m.html.format( fileContent.toString(), {
+          userName: userName,
+          sessionId: sessionId,
+          url: requestStringURL,
+          referrer: request.headers.referer
+        } ) );
+      }
+
+      // Define cabeçaho 'Content-Length'
+      response.setHeader( 'Content-Length', Buffer.byteLength( fileContent ) );
+
+      // Inseri conteúdo do arquivo no corpo da resposta
+      response.write( fileContent );
+
+      // Finaliza resposta
+      response.end();
     }
-
-    // Identificadores relacionados ao arquivo vinculado à resposta
-    let { base: file, ext: fileExtension } = m.path.parse( responsePath ),
-        fileMime = fileExtension ? m.mime.lookup( fileExtension ) : '';
-
-    // Caso não exista um arquivo vinculado à resposta, encerra-a
-    if( !file ) return response.end();
-
-    // Define cabeçaho 'Content-Type'
-    response.setHeader( 'Content-Type', fileMime );
-
-    // Captura conteúdo do arquivo da resposta
-    let fileContent = await m.fileSystem.readFile( responsePath );
-
-    // Para caso arquivo requisitado seja um documento de HTML
-    if( fileMime == 'text/html' ) {
-      // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
-      if( userName ) await m.user.touch( userName, request );
-
-      // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
-      sessionId = await m.session.touch( request, response, userName );
-
-      // Formata arquivo
-      fileContent = Buffer.from( await m.html.format( fileContent.toString(), {
-        userName: userName,
-        sessionId: sessionId,
-        url: requestStringURL,
-        referrer: request.headers.referer
-      } ) );
-    }
-
-    // Define cabeçaho 'Content-Length'
-    response.setHeader( 'Content-Length', Buffer.byteLength( fileContent ) );
-
-    // Inseri conteúdo do arquivo no corpo da resposta
-    response.write( fileContent );
-
-    // Finaliza resposta
-    response.end();
   }
 
   /// Redireciona requisição para servidor de https
