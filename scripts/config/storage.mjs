@@ -14,6 +14,9 @@ defineProperties: {
   // Informações sobre arquivos cujo conteúdo foi armazenado
   storage.files = {};
 
+  // Próxima data de expiração padrão dos caches
+  storage.expires = new Date( '2023-05-08T06:00Z' );
+
   // Inicia armazenamento de arquivos a serem servidos pelo servidor
   storage.init = async function () {
     // Identificadores
@@ -47,7 +50,8 @@ defineProperties: {
     // Itera por caminhos a serem armazenados
     for( let path of paths ) {
       // Coleta dados sobre o caminho
-      let pathStats = await m.fileSystem.stat( path );
+      let pathStats = await m.fileSystem.stat( path ),
+          modifiedDate = pathStats.mtime;
 
       // Para caso caminho seja um diretório
       if( pathStats.isDirectory() ) {
@@ -74,13 +78,60 @@ defineProperties: {
       this.files[ path ].contentType = 'text/html';
 
       // Define diretiva de cache do conteúdo
-      this.files[ path ].cacheControl = 'no-store, no-cache';
+      this.files[ path ].cacheControl = 'no-store';
+
+      // Define data de modificação
+      this.files[ path ].modifiedDate = modifiedDate.toGMTString();
     }
   }
 
   // Armazena arquivos de estilo
-  storage.storeStyles = async function () {
+  storage.storeStyles = async function ( paths ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( Array.isArray( paths ) );
+      m.assert( paths.every( path => path && typeof path == 'string' ) );
+    }
 
+    // Identificadores
+    var targetExtensions = [ '.css' ];
+
+    // Itera por caminhos a serem armazenados
+    for( let path of paths ) {
+      // Coleta dados sobre o caminho
+      let pathStats = await m.fileSystem.stat( path ),
+          modifiedDate = pathStats.mtime;
+
+      // Para caso caminho seja um diretório
+      if( pathStats.isDirectory() ) {
+        // Itera por caminhos dentro de si
+        await this.storeWebpages( await m.fileSystem.readdir( path ) );
+
+        // Avança iteração
+        continue;
+      }
+
+      // Coleta extensão do caminho
+      let pathExtension = m.path.extname( path );
+
+      // Filtra extensões fora do escopo da função
+      if( !targetExtensions.includes( pathExtension ) ) continue;
+
+      // Registra arquivo no objeto de arquivos
+      this.files[ path ] = {};
+
+      // Define conteúdo do arquivo
+      this.files[ path ].content = await m.fileSystem.readFile( path );
+
+      // Define tipo de conteúdo
+      this.files[ path ].contentType = 'text/css';
+
+      // Define diretiva de cache do conteúdo
+      this.files[ path ].cacheControl = 'private, must-revalidate';
+
+      // Define data de modificação
+      this.files[ path ].modifiedDate = modifiedDate.toGMTString();
+    }
   }
 
   // Armazena arquivos de script
