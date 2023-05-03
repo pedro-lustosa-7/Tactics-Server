@@ -25,6 +25,7 @@ import './config/vendors/utils/format-from.mjs';
 /// Do servidor
 export { app } from './config/app.mjs';
 export { uri } from './config/uri.mjs';
+export { storage } from './config/storage.mjs';
 export { router } from './config/router.mjs';
 export { auth } from './config/auth.mjs';
 export { user } from './config/user.mjs';

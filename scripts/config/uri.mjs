@@ -14,6 +14,9 @@ defineProperties: {
   // Raiz do site
   uri.siteRoot = m.app.isInDevelopment ? '/home/pedro/Projetos/Web/tactics' : '/var/www/html';
 
+  // Raiz do jogo
+  uri.gameRoot = uri.siteRoot + '/game';
+
   // Diretório de usuários
   uri.usersDir = `${ uri.serverRoot }/data/users`;
 
@@ -24,13 +27,7 @@ defineProperties: {
   uri.sessionsLog = `${ uri.siteRoot }/game/users-log.txt`;
 
   // Caminhos para certificados
-  uri.certificates = {};
-
-  // Caminhos para autenticações
-  uri.auth = {};
-
-  // Atribuição de propriedades de 'certificates'
-  let certificates = uri.certificates;
+  let certificates = uri.certificates = {};
 
   /// Certificado de SSL
   certificates.ssl = m.app.isInDevelopment ? `${ uri.serverRoot }/misc/ssl/cert.pem` : `/etc/letsencrypt/live/${ m.app.names.canonical }/fullchain.pem`;
@@ -38,8 +35,8 @@ defineProperties: {
   /// Chave do certificado de SSL
   certificates.sslKey = m.app.isInDevelopment ? `${ uri.serverRoot }/misc/ssl/private.pem` : `/etc/letsencrypt/live/${ m.app.names.canonical }/privkey.pem`;
 
-  // Atribuição de propriedades de 'auth'
-  let auth = uri.auth;
+  // Caminhos para autenticações
+  let auth = uri.auth = {};
 
   /// Autenticação de acesso
   auth.access = `${ uri.serverRoot }/misc/auth/access.txt`;

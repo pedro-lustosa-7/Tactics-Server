@@ -35,6 +35,9 @@ defineProperties: {
     // Inicia configurações para gerenciar sessões
     await m.session.init();
 
+    // Inicia armazenamento de informações sobre arquivos do servidor
+    await m.storage.init();
+
     // Inicia servidor padrão
     initDefaultServer: {
       // Identificadores
@@ -118,29 +121,31 @@ defineProperties: {
       yield;
 
       // Tenta tratar corpo da requisição
-      try {
-        // Captura corpo da requisição
-        request.body = Buffer.concat( requestBodyChunks ).toString();
+      handleRequestBody: {
+        try {
+          // Captura corpo da requisição
+          request.body = Buffer.concat( requestBodyChunks ).toString();
 
-        // Caso requisição tenha um corpo, formata-o
-        request.body &&= request.body.oFormatFrom( request.headers[ 'content-type' ] );
+          // Caso requisição tenha um corpo, formata-o
+          request.body &&= request.body.oFormatFrom( request.headers[ 'content-type' ] );
 
-        // Para caso formato do corpo não seja suportado
-        if( request.body === false ) {
-          // Define 'status' da resposta como 415
-          response.statusCode = 415;
+          // Para caso formato do corpo não seja suportado
+          if( request.body === false ) {
+            // Define 'status' da resposta como 415
+            response.statusCode = 415;
+
+            // Encerra resposta
+            return response.end();
+          }
+        }
+        // Para caso tenha ocorrido um erro durante o tratamento do corpo da requisição
+        catch( error ) {
+          // Define 'status' da resposta como 400
+          response.statusCode = 400;
 
           // Encerra resposta
           return response.end();
         }
-      }
-      // Para caso tenha ocorrido um erro durante o tratamento do corpo da requisição
-      catch( error ) {
-        // Define 'status' da resposta como 400
-        response.statusCode = 400;
-
-        // Encerra resposta
-        return response.end();
       }
 
       // Verifica autenticação de acesso, e captura nome do usuário autenticado
@@ -173,6 +178,42 @@ defineProperties: {
 
       // Define cabeçaho 'Content-Type'
       response.setHeader( 'Content-Type', fileMime );
+
+      // Controla cache
+      cacheControl: {
+        // Para caso documento requisitado seja um arquivo de HTML
+        if( fileMime == 'text/html' ) {
+          // Indica que não deve ser gerado um cache para o documento
+          response.setHeader( 'Cache-Control', 'no-store' );
+
+          // Encerra bloco
+          break cacheControl;
+        }
+
+        // Define tratativa padrão de cache
+        response.setHeader( 'Cache-Control', 'max-age=31536000, no-cache' );
+
+        // Define cabeçalhos que precisam corresponder para que versão armazenada do arquivo seja servida
+        response.setHeader( 'Vary', 'ETag' );
+
+        // Captura valores para validação do cache
+        let ifNoneMatchValue = request.headers[ 'if-none-match' ],
+            fileStats = await m.fileSystem.stat( responsePath ),
+            fileModifiedDate = fileStats.mtime.toGMTString(),
+            fileHash = m.crypto.createHash( 'sha1' ).update( fileModifiedDate ).digest( 'hex' );
+
+        // Define cabeçalho da 'ETag'
+        response.setHeader( 'ETag', fileHash );
+
+        // Para caso valor da 'ETag' enviado pelo requisitante seja igual ao do gerado para o arquivo alvo
+        if( ifNoneMatchValue == fileHash ) {
+          // Altera código da resposta para 304;
+          response.statusCode = 304
+
+          // Encerra resposta
+          return response.end();
+        }
+      }
 
       // Captura conteúdo do arquivo da resposta
       let fileContent = await m.fileSystem.readFile( responsePath );
