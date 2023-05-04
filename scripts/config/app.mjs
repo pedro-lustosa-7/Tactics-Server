@@ -32,11 +32,14 @@ defineProperties: {
     var { servers } = app,
         serverName = app.names.canonical;
 
-    // Inicia configurações para gerenciar sessões
-    await m.session.init();
+    // Registra dados de validação de acesso
+    await m.auth.parseFile();
 
     // Inicia armazenamento de informações sobre arquivos do servidor
     await m.storage.init();
+
+    // Inicia configurações para gerenciar sessões
+    await m.session.init();
 
     // Inicia servidor padrão
     initDefaultServer: {
@@ -102,7 +105,7 @@ defineProperties: {
     var responseExecution = executeResponse();
 
     // Inicia processamento da requisição
-    responseExecution.next();
+    return responseExecution.next();
 
     async function * executeResponse() {
       // Identificadores
@@ -114,45 +117,40 @@ defineProperties: {
       // Adiciona evento para coleta do corpo da requisição
       request.addListener( 'data', dataChunk => requestBodyChunks.push( dataChunk ) );
 
-      // Adiciona evento para prosseguir requisição após coleta de todo seu corpo
-      request.addListener( 'end', () => responseExecution.next() );
-
-      // Aguarda coleta de todo corpo da requisição
-      yield;
-
-      // Tenta tratar corpo da requisição
-      handleRequestBody: {
-        try {
-          // Captura corpo da requisição
-          request.body = Buffer.concat( requestBodyChunks ).toString();
-
-          // Caso requisição tenha um corpo, formata-o
-          request.body &&= request.body.oFormatFrom( request.headers[ 'content-type' ] );
-
-          // Para caso formato do corpo não seja suportado
-          if( request.body === false ) {
-            // Define 'status' da resposta como 415
-            response.statusCode = 415;
-
-            // Encerra resposta
-            return response.end();
-          }
-        }
-        // Para caso tenha ocorrido um erro durante o tratamento do corpo da requisição
-        catch( error ) {
-          // Define 'status' da resposta como 400
-          response.statusCode = 400;
-
-          // Encerra resposta
-          return response.end();
-        }
-      }
-
       // Verifica autenticação de acesso, e captura nome do usuário autenticado
       let userName = await m.auth.check( request, response, searchParams );
 
       // Não continua processamento se requisição estiver encerrada
       if( response.writableEnded ) return;
+
+      // Caso requisição ainda não tenha coletado todo o corpo, aguarda coleta
+      if( !request.readableEnded ) yield request.addListener( 'end', () => responseExecution.next() );
+
+      // Tenta tratar corpo da requisição
+      try {
+        // Captura corpo da requisição
+        request.body = Buffer.concat( requestBodyChunks ).toString();
+
+        // Caso requisição tenha um corpo, formata-o
+        request.body &&= request.body.oFormatFrom( request.headers[ 'content-type' ] );
+
+        // Para caso formato do corpo não seja suportado
+        if( request.body === false ) {
+          // Define 'status' da resposta como 415
+          response.statusCode = 415;
+
+          // Encerra resposta
+          return response.end();
+        }
+      }
+      // Para caso tenha ocorrido um erro durante o tratamento do corpo da requisição
+      catch( error ) {
+        // Define 'status' da resposta como 400
+        response.statusCode = 400;
+
+        // Encerra resposta
+        return response.end();
+      }
 
       // Captura status e caminho da resposta
       let { status, path: responsePath = '' } = await m.router.route( request, response, requestPath, userName );
@@ -169,46 +167,36 @@ defineProperties: {
         return response.end();
       }
 
-      // Identificadores relacionados ao arquivo vinculado à resposta
-      let { base: file, ext: fileExtension } = m.path.parse( responsePath ),
-          fileMime = fileExtension ? m.mime.lookup( fileExtension ) : '';
-
       // Caso não exista um arquivo vinculado à resposta, encerra-a
-      if( !file ) return response.end();
+      if( !responsePath ) return response.end();
+
+      // Captura dados armazenados do arquivo alvo
+      let storedFile = m.storage.files[ responsePath ] ?? {};
 
       // Define cabeçaho 'Content-Type'
-      response.setHeader( 'Content-Type', fileMime );
+      response.setHeader( 'Content-Type', storedFile.contentType || m.mime.lookup( responsePath ) );
 
-      // Controla cache
-      cacheControl: {
-        // Para caso documento requisitado seja um arquivo de HTML
-        if( fileMime == 'text/html' ) {
-          // Indica que não deve ser gerado um cache para o documento
-          response.setHeader( 'Cache-Control', 'no-store' );
+      // Define cabeçaho 'Last-Modified', se aplicável
+      if( storedFile.lastModified ) response.setHeader( 'Last-Modified', storedFile.lastModified );
 
-          // Encerra bloco
-          break cacheControl;
-        }
+      // Caso uma propriedade de controle de cache não tenha sido registrada ou seja 'no-store', define-a como tal
+      if( !storedFile.cacheControl || storedFile.cacheControl == 'no-store' ) response.setHeader( 'Cache-Control', 'no-store' )
 
-        // Define tratativa padrão de cache
-        response.setHeader( 'Cache-Control', 'max-age=31536000, no-cache' );
+      // Do contrário
+      else {
+        // Define cabeçalho 'Cache-Control'
+        response.setHeader( 'Cache-Control', storedFile.cacheControl );
 
-        // Define cabeçalhos que precisam corresponder para que versão armazenada do arquivo seja servida
-        response.setHeader( 'Vary', 'ETag' );
+        // Define cabeçalho 'ETag'
+        response.setHeader( 'ETag', storedFile.eTag || Math.random() );
 
-        // Captura valores para validação do cache
-        let ifNoneMatchValue = request.headers[ 'if-none-match' ],
-            fileStats = await m.fileSystem.stat( responsePath ),
-            fileModifiedDate = fileStats.mtime.toGMTString(),
-            fileHash = m.crypto.createHash( 'sha1' ).update( fileModifiedDate ).digest( 'hex' );
+        // Define cabeçalho 'Expires'
+        response.setHeader( 'Expires', storedFile.expires || '0' );
 
-        // Define cabeçalho da 'ETag'
-        response.setHeader( 'ETag', fileHash );
-
-        // Para caso valor da 'ETag' enviado pelo requisitante seja igual ao do gerado para o arquivo alvo
-        if( ifNoneMatchValue == fileHash ) {
-          // Altera código da resposta para 304;
-          response.statusCode = 304
+        // Para caso valor da 'ETag' enviada pelo requisitante seja igual ao do gerado para o arquivo alvo
+        if( storedFile.eTag == request.headers[ 'if-none-match' ] ) {
+          // Altera código da resposta para 304
+          response.statusCode = 304;
 
           // Encerra resposta
           return response.end();
@@ -216,10 +204,10 @@ defineProperties: {
       }
 
       // Captura conteúdo do arquivo da resposta
-      let fileContent = await m.fileSystem.readFile( responsePath );
+      let fileContent = storedFile.content ?? await m.fileSystem.readFile( responsePath );
 
-      // Para caso arquivo requisitado seja um documento de HTML
-      if( fileMime == 'text/html' ) {
+      // Para caso arquivo requisitado exista na armazenagem e seja um documento de HTML
+      if( storedFile.contentType == 'text/html' ) {
         // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
         if( userName ) await m.user.touch( userName, request );
 
@@ -227,7 +215,7 @@ defineProperties: {
         let sessionId = await m.session.touch( request, response, userName );
 
         // Formata arquivo
-        fileContent = Buffer.from( await m.html.format( fileContent.toString(), {
+        fileContent = Buffer.from( await m.html.format( fileContent, {
           userName: userName,
           sessionId: sessionId,
           url: requestStringURL,
@@ -236,13 +224,10 @@ defineProperties: {
       }
 
       // Define cabeçaho 'Content-Length'
-      response.setHeader( 'Content-Length', Buffer.byteLength( fileContent ) );
+      response.setHeader( 'Content-Length', storedFile.contentLength ?? Buffer.byteLength( fileContent ) );
 
-      // Inseri conteúdo do arquivo no corpo da resposta
-      response.write( fileContent );
-
-      // Finaliza resposta
-      response.end();
+      // Finaliza resposta, inserindo em seu corpo o conteúdo do arquivo requisitado
+      response.end( fileContent );
     }
   }
 

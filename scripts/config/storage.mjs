@@ -25,11 +25,11 @@ defineProperties: {
     // Aguarda armazenamento de arquivos, segundo seu tipo
     await Promise.all( [
       this.storeWebpages( assets.webpages ),
-      this.storeStyles( assets.styles ),
-      this.storeScripts( assets.scripts ),
-      this.storeImages( assets.images ),
-      this.storeAudio( assets.audio ),
-      this.storeFonts( assets.fonts )
+      this.storeAssets( assets.styles, [ '.css' ] ),
+      this.storeAssets( assets.scripts, [ '.js', '.mjs' ] ),
+      this.storeAssets( assets.images, [ '.png', '.jpg', '.jpeg', '.webp' ] ),
+      this.storeAssets( assets.audio, [ '.mp3' ] ),
+      this.storeAssets( assets.fonts, [ '.png', '.woff2' ] )
     ] );
 
     // Retorna arquivos armazenados
@@ -45,7 +45,7 @@ defineProperties: {
     }
 
     // Identificadores
-    var targetExtensions = [ '.html' ];
+    var targetExtensions = [ '.html', '.htm' ];
 
     // Itera por caminhos a serem armazenados
     for( let path of paths ) {
@@ -77,24 +77,22 @@ defineProperties: {
       // Define tipo de conteúdo
       this.files[ path ].contentType = 'text/html';
 
-      // Define diretiva de cache do conteúdo
-      this.files[ path ].cacheControl = 'no-store';
-
       // Define data de modificação
-      this.files[ path ].modifiedDate = modifiedDate.toGMTString();
+      this.files[ path ].lastModified = modifiedDate.toGMTString();
+
+      // Define controle do cache
+      this.files[ path ].cacheControl = 'no-store';
     }
   }
 
-  // Armazena arquivos de estilo
-  storage.storeStyles = async function ( paths ) {
+  // Armazena ativos diversos
+  storage.storeAssets = async function ( paths, targetExtensions ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( Array.isArray( paths ) );
+      m.assert( [ paths, targetExtensions ].every( argument => Array.isArray( argument ) ) );
       m.assert( paths.every( path => path && typeof path == 'string' ) );
+      m.assert( targetExtensions.every( extension => typeof extension == 'string' && extension.startsWith( '.' ) ) );
     }
-
-    // Identificadores
-    var targetExtensions = [ '.css' ];
 
     // Itera por caminhos a serem armazenados
     for( let path of paths ) {
@@ -104,8 +102,11 @@ defineProperties: {
 
       // Para caso caminho seja um diretório
       if( pathStats.isDirectory() ) {
+        // Captura caminhos dentro de si
+        let directoryPaths = await m.fileSystem.readdir( path );
+
         // Itera por caminhos dentro de si
-        await this.storeWebpages( await m.fileSystem.readdir( path ) );
+        await this.storeAssets( directoryPaths.map( subPath => path + '/' + subPath ), targetExtensions );
 
         // Avança iteração
         continue;
@@ -124,34 +125,23 @@ defineProperties: {
       this.files[ path ].content = await m.fileSystem.readFile( path );
 
       // Define tipo de conteúdo
-      this.files[ path ].contentType = 'text/css';
+      this.files[ path ].contentType = m.mime.lookup( pathExtension );
 
-      // Define diretiva de cache do conteúdo
-      this.files[ path ].cacheControl = 'private, must-revalidate';
+      // Define tamanho em bytes do conteúdo
+      this.files[ path ].contentLength = Buffer.byteLength( this.files[ path ].content );
 
       // Define data de modificação
-      this.files[ path ].modifiedDate = modifiedDate.toGMTString();
+      this.files[ path ].lastModified = modifiedDate.toGMTString();
+
+      // Define controle do cache
+      this.files[ path ].cacheControl = 'private, must-revalidate';
+
+      // Define Etag
+      this.files[ path ].eTag = m.crypto.createHash( 'sha1' ).update( this.files[ path ].lastModified ).digest( 'hex' );
+
+      // Define tempo de expiração
+      this.files[ path ].expires = this.expires;
     }
-  }
-
-  // Armazena arquivos de script
-  storage.storeScripts = async function () {
-
-  }
-
-  // Armazena arquivos de imagens
-  storage.storeImages = async function () {
-
-  }
-
-  // Armazena arquivos de áudio
-  storage.storeAudio = async function () {
-
-  }
-
-  // Armazena arquivos de fontes
-  storage.storeFonts = async function () {
-
   }
 
   // Atribuição de propriedades de 'assets'
@@ -165,34 +155,34 @@ defineProperties: {
 
   // Arranjo com arquivos de estilo a serem armazenados
   storageAssets.styles = [
-    `${ m.uri.siteRoot }/styles/`,
-    `${ m.uri.siteRoot }/manual/styles/`,
-    `${ m.uri.gameRoot }/styles/`
+    `${ m.uri.siteRoot }/styles`,
+    `${ m.uri.siteRoot }/manual/styles`,
+    `${ m.uri.gameRoot }/styles`
   ];
 
   // Arranjo com arquivos de script a serem armazenados
   storageAssets.scripts = [
-    `${ m.uri.siteRoot }/scripts/`,
-    `${ m.uri.siteRoot }/manual/scripts/`,
-    `${ m.uri.gameRoot }/scripts/`
+    `${ m.uri.siteRoot }/scripts`,
+    `${ m.uri.siteRoot }/manual/scripts`,
+    `${ m.uri.gameRoot }/scripts`
   ];
 
   // Arranjo com imagens a serem armazenadas
   storageAssets.images = [
-    `${ m.uri.siteRoot }/assets/images/backgrounds/`,
-    `${ m.uri.siteRoot }/assets/images/icons/`,
-    `${ m.uri.siteRoot }/assets/images/manual/`,
+    `${ m.uri.siteRoot }/assets/images/backgrounds`,
+    `${ m.uri.siteRoot }/assets/images/icons`,
+    `${ m.uri.siteRoot }/assets/images/manual`,
     `${ m.uri.gameRoot }/assets/images/sprite-sheets`
   ];
 
   // Arranjo com áudios a serem armazenados
   storageAssets.audio = [
-    `${ m.uri.gameRoot }/assets/audios/`
+    `${ m.uri.gameRoot }/assets/audios`
   ];
 
   // Arranjo com fontes a serem armazenadas
   storageAssets.fonts = [
-    `${ m.uri.siteRoot }/assets/fonts/`,
+    `${ m.uri.siteRoot }/assets/fonts`,
     `${ m.uri.gameRoot }/assets/fonts/bitmap/source-sans-pro/source-sans-pro-16.png`,
     `${ m.uri.gameRoot }/assets/fonts/bitmap/source-sans-pro/source-sans-pro-22.png`
   ];

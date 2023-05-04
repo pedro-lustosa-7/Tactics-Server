@@ -34,8 +34,8 @@ defineProperties: {
       return false;
     }
 
-    // Captura dados do arquivo de autenticação
-    let authFileData = await this.parseFile( realm );
+    // Captura respectivos dados de autenticação
+    let authFileData = this.realms[ realm ];
 
     // Itera por entradas de usuário
     for( let userEntry of authFileData ) {
@@ -85,7 +85,7 @@ defineProperties: {
     return { user: username, password: password };
   }
 
-  // Lê arquivo de autenticação, e retorna dados em um arranjo
+  // Lê arquivo de autenticação, e salva dados na respectiva propriedade de seu reino
   auth.parseFile = async function ( realm = 'access' ) {
     // Validação
     if( m.app.isInDevelopment ) m.assert( this.realms.includes( realm ) );
@@ -96,6 +96,12 @@ defineProperties: {
         contentArray = authContent.split( '\n' ).filter( line => line.trim() ).map( line => line.split( ':' ) );
 
     // Retorna arranjo com dados do arquivo
-    return contentArray;
+    return this.realms[ realm ] = contentArray;
   }
+
+  // Atribuição de propriedades de 'realms'
+  let authRealms = auth.realms;
+
+  /// Dados de autenticação para acessos ao site
+  authRealms.access = [];
 }

@@ -154,7 +154,7 @@ defineProperties: {
     await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
 
     // Inclui cabeçalho de cookie
-    response.oAppendHeader( 'Set-Cookie', `${ this.cookieName }=${ sessionId }; Path=/; Secure; HttpOnly; Max-Age=${ this.cookieMaxAge }` );
+    response.oAppendHeader( 'Set-Cookie', `${ this.cookieName }=${ sessionId }; Path=/; SameSite=Lax; Secure; HttpOnly; Max-Age=${ this.cookieMaxAge }` );
 
     // Retorna id da sessão
     return sessionId;
