@@ -1,8 +1,8 @@
 // Módulos
-import * as http2 from 'node:http2';
+import * as http from 'node:http';
 
-// Adição de método 'oAppendHeader' a 'Http2ServerResponse.prototype'
-Object.defineProperty( http2.Http2ServerResponse.prototype, 'oAppendHeader', {
+// Adição de método 'oAppendHeader' a 'ServerResponse.prototype'
+Object.defineProperty( http.ServerResponse.prototype, 'oAppendHeader', {
   // Adiciona um novo cabeçalho à resposta de Http sem sobrescrever eventuais cabeçalhos já existentes com o mesmo nome
   value: function ( headerName, headerValue ) {
     // Caso cabeçalho alvo ainda não exista, adiciona-o

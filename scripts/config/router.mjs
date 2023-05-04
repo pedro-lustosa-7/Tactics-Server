@@ -18,8 +18,8 @@ defineProperties: {
   router.route = function ( request, response, path, userName ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( request instanceof m.http2.Http2ServerRequest );
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
       m.assert( path && typeof path == 'string' );
       m.assert( !userName || typeof userName == 'string' );
     }
@@ -136,8 +136,8 @@ defineProperties: {
   router.checkAction = async function ( request, response, actionName, userName ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( request instanceof m.http2.Http2ServerRequest );
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
       m.assert( [ actionName, userName ].every( parameter => !parameter || typeof parameter == 'string' ) );
     }
 

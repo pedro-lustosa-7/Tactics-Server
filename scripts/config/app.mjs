@@ -44,7 +44,7 @@ defineProperties: {
     // Inicia servidor padrão
     initDefaultServer: {
       // Identificadores
-      let server = servers.https = m.http2.createSecureServer( {
+      let server = servers.https = m.https.createServer( {
             key: await m.fileSystem.readFile( m.uri.certificates.sslKey ),
             cert: await m.fileSystem.readFile( m.uri.certificates.ssl )
           } );
@@ -97,8 +97,8 @@ defineProperties: {
   appServers.proccessRequest = async function ( request, response ) {
     // Validação
     if( app.isInDevelopment ) {
-      m.assert( request instanceof m.http2.Http2ServerRequest );
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
     }
 
     // Identificadores
@@ -109,7 +109,7 @@ defineProperties: {
 
     async function * executeResponse() {
       // Identificadores
-      var requestStringURL = `${ request.scheme }://${ request.authority }${ request.url }`,
+      var requestStringURL = `https://${ request.headers.host }${ request.url }`,
           requestURL = new m.url.URL( requestStringURL ),
           { pathname: requestPath, search: queryString, searchParams } = requestURL,
           requestBodyChunks = [];

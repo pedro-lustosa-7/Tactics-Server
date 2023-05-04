@@ -39,8 +39,8 @@ defineProperties: {
   session.fetch = function ( request, response, index = 0 ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( request instanceof m.http2.Http2ServerRequest );
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
       m.assert( Number.isInteger( index ) && index >= 0 );
     }
 
@@ -81,8 +81,8 @@ defineProperties: {
   session.touch = async function ( request, response, userName, index = 0 ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( request instanceof m.http2.Http2ServerRequest );
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
       m.assert( !userName || typeof userName == 'string' );
       m.assert( Number.isInteger( index ) && index >= 0 );
     }
@@ -118,8 +118,8 @@ defineProperties: {
   session.create = async function ( request, response, userName ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( request instanceof m.http2.Http2ServerRequest );
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
       m.assert( !userName || typeof userName == 'string' );
     }
 

@@ -5,7 +5,7 @@ export { default as assert } from 'node:assert';
 export * as fileSystem from 'node:fs/promises';
 export * as path from 'node:path';
 export * as http from 'node:http';
-export * as http2 from 'node:http2';
+export * as https from 'node:https';
 export * as url from 'node:url';
 export * as crypto from 'node:crypto';
 

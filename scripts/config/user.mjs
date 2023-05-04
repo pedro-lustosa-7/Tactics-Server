@@ -13,7 +13,7 @@ defineProperties: {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( userName && typeof userName == 'string' );
-      m.assert( !request || request instanceof m.http2.Http2ServerRequest );
+      m.assert( request instanceof m.http.IncomingMessage );
     }
 
     // Identificadores
@@ -45,7 +45,7 @@ defineProperties: {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( userName && typeof userName == 'string' );
-      m.assert( !request || request instanceof m.http2.Http2ServerRequest );
+      m.assert( request instanceof m.http.IncomingMessage );
     }
 
     // Identificadores

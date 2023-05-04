@@ -15,8 +15,8 @@ defineProperties: {
   auth.check = async function ( request, response, searchParams, realm = 'access' ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( request instanceof m.http2.Http2ServerRequest );
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
       m.assert( !searchParams || searchParams instanceof m.url.URLSearchParams );
       m.assert( this.realms.includes( realm ) );
     }
@@ -57,7 +57,7 @@ defineProperties: {
   auth.require = function ( response, realm = 'access' ) {
     // Validação
     if( m.app.isInDevelopment ) {
-      m.assert( response instanceof m.http2.Http2ServerResponse );
+      m.assert( response instanceof m.http.ServerResponse );
       m.assert( this.realms.includes( realm ) );
     }
 
