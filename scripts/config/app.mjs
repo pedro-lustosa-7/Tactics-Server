@@ -216,7 +216,7 @@ defineProperties: {
 
         // Formata arquivo
         fileContent = Buffer.from( await m.html.format( fileContent, {
-          userName: userName,
+          userName: userName || '',
           sessionId: sessionId,
           url: requestStringURL,
           referrer: request.headers.referer

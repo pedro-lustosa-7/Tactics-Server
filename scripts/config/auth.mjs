@@ -21,9 +21,19 @@ defineProperties: {
       m.assert( this.realms.includes( realm ) );
     }
 
-    // Identificadores
-    var authHeaderData = this.decodeAuthorizationHeader( request.headers.authorization ),
-        isGlobal = process.env[ 'GLOBAL_ACCESS' ] && Number( searchParams?.get( 'global' ) );
+    // Identifica se autenticação é requerida
+    var isToAuth =
+      request.headers[ 'sec-fetch-dest' ] == 'document' ||
+      request.headers[ 'sec-fetch-site' ] != 'same-origin' ||
+      Boolean( request.headers[ 'requires-auth' ] );
+
+    // Não prossegue com autenticação caso ela não seja requerida
+    if( !isToAuth ) return false;
+
+    // Identificadores para autenticação
+    let authHeaderData = this.decodeAuthorizationHeader( request.headers.authorization ),
+        isGlobal = process.env[ 'GLOBAL_ACCESS' ] && Number( searchParams?.get( 'global' ) ),
+        authFileData = this.realms[ realm ];
 
     // Para caso dados de autorização não existam
     if( !authHeaderData ) {
@@ -33,9 +43,6 @@ defineProperties: {
       // Indica que usuário não foi autenticado
       return false;
     }
-
-    // Captura respectivos dados de autenticação
-    let authFileData = this.realms[ realm ];
 
     // Itera por entradas de usuário
     for( let userEntry of authFileData ) {
