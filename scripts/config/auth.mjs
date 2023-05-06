@@ -23,7 +23,7 @@ defineProperties: {
 
     // Identifica se autenticação é requerida
     var isToAuth =
-      request.headers[ 'sec-fetch-dest' ] == 'document' ||
+      request.headers[ 'sec-fetch-mode' ] == 'navigate' ||
       request.headers[ 'sec-fetch-site' ] != 'same-origin' ||
       Boolean( request.headers[ 'requires-auth' ] );
 

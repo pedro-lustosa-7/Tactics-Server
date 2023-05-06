@@ -203,8 +203,25 @@ defineProperties: {
         }
       }
 
-      // Captura conteúdo do arquivo da resposta
-      let fileContent = storedFile.content ?? await m.fileSystem.readFile( responsePath );
+      // Identificadores relativos ao conteúdo do arquivo da resposta
+      let isEncoded = await ( async function () {
+            // Captura cabeçalho 'accept-encoding' enviado
+            var encodingHeader = request.headers[ 'accept-encoding' ]?.trim();
+
+            // Caso não haja uma versão comprimida do arquivo, ou navegador não a aceite, indica que arquivo não será enviado comprimido
+            if( !storedFile.encodedContent || encodingHeader != '*' && !/(^|, ?)gzip($| ?,|;q=(?!0 ?,))/.test( encodingHeader ) )
+              return false;
+
+            // Define cabeçaho 'Content-Encoding'
+            response.setHeader( 'Content-Encoding', 'gzip' );
+
+            // Define cabeçaho 'Vary'
+            response.setHeader( 'Vary', 'Accept-Encoding' );
+
+            // Indica que arquivo será enviado comprimido
+            return true;
+          } )(),
+          fileContent = isEncoded ? storedFile.encodedContent : storedFile.content ?? await m.fileSystem.readFile( responsePath );
 
       // Para caso arquivo requisitado exista na armazenagem e seja um documento de HTML
       if( storedFile.contentType == 'text/html' ) {
@@ -224,7 +241,7 @@ defineProperties: {
       }
 
       // Define cabeçaho 'Content-Length'
-      response.setHeader( 'Content-Length', storedFile.contentLength ?? Buffer.byteLength( fileContent ) );
+      response.setHeader( 'Content-Length', isEncoded ? storedFile.encodedContentLength : storedFile.contentLength ?? Buffer.byteLength( fileContent ) );
 
       // Finaliza resposta, inserindo em seu corpo o conteúdo do arquivo requisitado
       response.end( fileContent );

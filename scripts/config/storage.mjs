@@ -141,6 +141,26 @@ defineProperties: {
 
       // Define tempo de expiração
       this.files[ path ].expires = this.expires;
+
+      // Caso ambiente seja o de desenvolvimento, avança iteração
+      if( m.app.isInDevelopment ) continue;
+
+      // Caso extensão do arquivo não seja uma textual, avança iteração
+      if( ![ '.txt', '.css', '.js', '.mjs' ].includes( pathExtension ) ) continue;
+
+      // Identificadores para comprimir o arquivo
+      let destinyFileName = path + '.gz',
+          sourceFile = await m.fileSystem.open( path ),
+          destinyFile = await m.fileSystem.open( destinyFileName, 'w' );
+
+      // Comprime conteúdo do arquivo
+      await m.stream.pipeline( sourceFile.createReadStream(), m.zlib.createGzip(), destinyFile.createWriteStream() );
+
+      // Captura conteúdo comprimido do arquivo
+      this.files[ path ].encodedContent = await m.fileSystem.readFile( destinyFileName );
+
+      // Define tamanho em bytes do conteúdo comprimido
+      this.files[ path ].encodedContentLength = Buffer.byteLength( this.files[ path ].encodedContent );
     }
   }
 

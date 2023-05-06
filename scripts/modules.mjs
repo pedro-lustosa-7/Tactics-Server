@@ -8,6 +8,8 @@ export * as http from 'node:http';
 export * as https from 'node:https';
 export * as url from 'node:url';
 export * as crypto from 'node:crypto';
+export * as stream from 'node:stream/promises';
+export * as zlib from 'node:zlib';
 
 /// De utilitários externos
 export * as dotenv from 'dotenv';
