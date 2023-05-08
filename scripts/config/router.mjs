@@ -176,7 +176,7 @@ defineProperties: {
         // Identificadores
         var decks = userName ? ( await m.user.get( userName ) ).decks : ( await m.session.get( await m.session.touch( request, response, userName ) ) ).decks;
 
-        // Retorna baralhos da sessão
+        // Retorna baralhos do usuário ou da sessão
         return { status: 200, content: JSON.stringify( { decks: decks } ), contentType: 'application/json' };
       }
       // Para caso se deseje alterar o idioma do site
