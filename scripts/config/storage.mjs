@@ -17,6 +17,19 @@ defineProperties: {
   // Próxima data de expiração padrão dos caches
   storage.expires = new Date( '2023-05-08T06:00Z' );
 
+  // Armazena baralhos iniciais
+  storage.starterDecks = ( async function () {
+    // Identificadores
+    var { decksDir } = m.uri,
+        decksArray = [];
+
+    // Captura conteúdo dos baralhos inicias em respectivos objetos
+    for( let i = 1; i <= 2; i++ ) decksArray.push( JSON.parse( await m.fileSystem.readFile( `${ decksDir }/starter-${ i }.json`, 'utf8' ) ) );
+
+    // Retorna arranjo com baralhos iniciais
+    return decksArray;
+  } )().then( data => storage.starterDecks = data );
+
   // Inicia armazenamento de arquivos a serem servidos pelo servidor
   storage.init = async function () {
     // Identificadores

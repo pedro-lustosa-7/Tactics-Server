@@ -20,6 +20,9 @@ defineProperties: {
   // Diretório de usuários
   uri.usersDir = `${ uri.serverRoot }/data/users`;
 
+  // Diretório de baralhos
+  uri.decksDir = `${ uri.serverRoot }/data/decks`;
+
   // Diretório de sessões
   uri.sessionsDir = '/tmp/tactics-sessions';
 

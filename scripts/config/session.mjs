@@ -124,7 +124,7 @@ defineProperties: {
     }
 
     // Identificadores
-    var { sessionsDir } = m.uri,
+    var { sessionsDir, decksDir } = m.uri,
         sessionId = m.crypto.randomUUID(),
         sessionFile = `${ sessionsDir }/${ sessionId }.json`,
         userAgentData = m.UAParser( request.headers[ 'user-agent' ] ),
@@ -147,7 +147,8 @@ defineProperties: {
           device: {
             type: userAgentData.device.type ?? 'desktop'
           },
-          actions: []
+          actions: [],
+          decks: m.storage.starterDecks
         };
 
     // Cria arquivo da sessão
@@ -251,7 +252,35 @@ defineProperties: {
     // Inclui ação no arranjo de ações
     actions.push( actionName );
 
-    // Atualiza conteúdo do arquivo de sessões
+    // Atualiza conteúdo do arquivo da sessão
+    await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
+
+    // Retorna id da sessão
+    return sessionId;
+  }
+
+  // Adiciona baralho aos baralhos da sessão
+  session.addDeck = async function ( sessionId, deck ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( sessionId && typeof sessionId == 'string' );
+      m.assert( deck.constructor == Object );
+    }
+
+    // Identificadores
+    var { sessionsDir } = m.uri,
+        sessionFile = sessionsDir + `/${ sessionId }.json`,
+        sessionData = await this.get( sessionId ),
+        { decks } = sessionData,
+        targetDeck = decks.find( sessionDeck => sessionDeck.name == deck.name );
+
+    // Caso tenha sido encontrado um baralho com o nome passado, atualiza suas propriedades
+    if( targetDeck ) Object.assign( targetDeck, deck )
+
+    // Do contrário, adiciona baralho passado ao arranjo de baralhos
+    else decks.push( deck );
+
+    // Atualiza conteúdo do arquivo da sessão
     await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
 
     // Retorna id da sessão

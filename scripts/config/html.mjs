@@ -19,8 +19,7 @@ defineProperties: {
 
     // Identificadores
     var { userName, sessionId, url, referrer } = config,
-        userData = userName ? ( await m.user.get( userName ) ) : {},
-        sessionData = sessionId ? ( await m.session.get( sessionId ) ) : {};
+        sessionLanguage = sessionId ? ( await m.session.get( sessionId ) ).language : 'en';
 
     // Inicia leitura do arquivo de HTML
     return new Promise( function ( resolve, reject ) {
@@ -49,7 +48,7 @@ defineProperties: {
         yield;
 
         // Define língua do documento de HTML
-        htmlDocument.documentElement.lang = sessionData.language;
+        htmlDocument.documentElement.lang = sessionLanguage;
 
         // Remove todos os scripts com a propriedade 'data-type="node"'
         nodeScripts.forEach( scriptTag => scriptTag.remove() );
@@ -66,10 +65,14 @@ defineProperties: {
 
       // Função para configurar página de HTML antes da leitura de seu conteúdo
       function beforeParse( window ) {
-        // Atribuição de dados pertinentes do ambiente do servidor à janela
-        [ window.fileSystem, window.siteRoot, window.userData, window.sessionData ] = [ m.fileSystem, m.uri.siteRoot, userData, sessionData ];
+        // Atribui à janela uma propriedade para armazenar dados pertinentes do servidor
+        var node = window.node = {};
 
-        // Adiciona evento para continuidade das operações após todos os scripts terem sido executados
+        // Atribuição de dados pertinentes do servidor à janela
+        [ node.siteRoot, node.gameRoot, node.session, node.user, node.fileSystem, node.userName, node.sessionId, node.sessionLanguage ] =
+        [ m.uri.siteRoot, m.uri.gameRoot, m.session, m.user, m.fileSystem, userName, sessionId, sessionLanguage ];
+
+        // Adiciona evento para continuidade das operações após todos os scripts da janela terem sido executados
         window.addEventListener( 'nodeScriptsFinished', event => formatExecution.next() );
       }
     } );

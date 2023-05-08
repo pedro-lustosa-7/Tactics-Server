@@ -12,7 +12,7 @@ defineProperties: {
   router.directoryIndex = [ 'index.html' ];
 
   // Define métodos suportados para operações de roteamento
-  router.allowedMethods = [ 'GET', 'PUT' ];
+  router.allowedMethods = [ 'GET', 'HEAD', 'PUT' ];
 
   // Realiza ação em função do endereço passado
   router.route = function ( request, response, path, userName ) {
@@ -143,6 +143,42 @@ defineProperties: {
 
     // Executa operação com base no nome da ação passada
     switch( actionName ) {
+      // Para caso se deseje registrar uma ação
+      case 'log-action': {
+        // Identificadores
+        let { actionToLog } = request.body,
+            sessionId = await m.session.touch( request, response, userName );
+
+        // Registra na sessão alvo ação
+        await m.session.addAction( sessionId, actionToLog );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
+      // Para caso se deseje salvar ou atualizar um baralho
+      case 'save-deck':
+      case 'update-deck': {
+        // Identificadores
+        let deck = request.body,
+            sessionId = await m.session.touch( request, response, userName );
+
+        // Caso exista um usuário, salva baralho no arranjo de baralhos do usuário; do contrário, salva-o no arranjo de baralhos da sessão
+        userName ? await m.user.addDeck( userName, deck ) : await m.session.addDeck( sessionId, deck );
+
+        // Caso baralho tenha sido salvo pela primeira vez, registra essa ação
+        if( actionName == 'save-deck' ) await m.session.addAction( sessionId, 'built-deck' );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
+      // Para caso se deseje carregar um baralho
+      case 'load-deck': {
+        // Identificadores
+        var decks = userName ? ( await m.user.get( userName ) ).decks : ( await m.session.get( await m.session.touch( request, response, userName ) ) ).decks;
+
+        // Retorna baralhos da sessão
+        return { status: 200, content: JSON.stringify( { decks: decks } ), contentType: 'application/json' };
+      }
       // Para caso se deseje alterar o idioma do site
       case 'change-site-lang': {
         // Identificadores
@@ -158,7 +194,7 @@ defineProperties: {
         await m.session.set( sessionId, { 'language': language } );
 
         // Indica que o requisitante alterou o idioma para o passado
-        await m.session.addAction( sessionId, `changed language to ${ language }` );
+        await m.session.addAction( sessionId, `changed-lang-to-${ language }` );
 
         // Caso exista um usuário, altera idioma do usuário
         if( userName ) await m.user.set( userName, { 'language': language } );

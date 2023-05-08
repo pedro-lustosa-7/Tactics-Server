@@ -33,7 +33,7 @@ defineProperties: {
     // Para caso arquivo do usuário ainda não exista
     catch( error ) {
       // Cria arquivo do usuário
-      await user.create( userName, request );
+      await this.create( userName, request );
     }
 
     // Retorna nome do usuário
@@ -53,7 +53,8 @@ defineProperties: {
         userFile = usersDir + `/${ userName }.json`,
         userData = {
           name: userName,
-          language: m.language.setDefault( request )
+          language: m.language.setDefault( request ),
+          decks: []
         };
 
     // Cria arquivo do usuário
@@ -98,5 +99,33 @@ defineProperties: {
 
     // Retorna dados atualizados do usuário
     return userData;
+  }
+
+  // Adiciona baralho aos baralhos do usuário
+  user.addDeck = async function ( userName, deck ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( userName && typeof userName == 'string' );
+      m.assert( deck.constructor == Object );
+    }
+
+    // Identificadores
+    var { usersDir } = m.uri,
+        userFile = usersDir + `/${ userName }.json`,
+        userData = await this.get( userName ),
+        { decks } = userData,
+        targetDeck = decks.find( userDeck => userDeck.name == deck.name );
+
+    // Caso tenha sido encontrado um baralho com o nome passado, atualiza suas propriedades
+    if( targetDeck ) Object.assign( targetDeck, deck )
+
+    // Do contrário, adiciona baralho passado ao arranjo de baralhos
+    else decks.push( deck );
+
+    // Atualiza conteúdo do arquivo do usuário
+    await m.fileSystem.writeFile( userFile, JSON.stringify( userData ) );
+
+    // Retorna nome do usuário
+    return userName;
   }
 }
