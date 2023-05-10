@@ -278,7 +278,7 @@ defineProperties: {
     if( targetDeck ) Object.assign( targetDeck, deck )
 
     // Do contrário, adiciona baralho passado ao arranjo de baralhos
-    else decks.push( deck );
+    else decks.unshift( deck );
 
     // Atualiza conteúdo do arquivo da sessão
     await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );

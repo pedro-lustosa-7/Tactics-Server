@@ -79,10 +79,10 @@ defineProperties: {
   let appPorts = app.ports;
 
   /// Porto de escuta para o http
-  appPorts.http = 84;
+  appPorts.http = 80;
 
   /// Porto de escuta para o https
-  appPorts.https = 85;
+  appPorts.https = 443;
 
   // Atribuição de propriedades de 'servers'
   let appServers = app.servers;
@@ -261,7 +261,7 @@ defineProperties: {
       }
 
       /// Processa uma resposta a enviar conteúdo já definido
-      function processBody() {
+      function processContent() {
         // Define cabeçaho 'Content-Type'
         response.setHeader( 'Content-Type', contentType ?? 'text/plain' );
 

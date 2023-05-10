@@ -29,6 +29,9 @@ defineProperties: {
   // Arquivo para log de sessões
   uri.sessionsLog = `${ uri.siteRoot }/game/users-log.txt`;
 
+  // Foto de perfil padrão para usuários
+  uri.defaultUserPhoto = `/assets/images/photos/user-placeholder.jpg`;
+
   // Caminhos para certificados
   let certificates = uri.certificates = {};
 

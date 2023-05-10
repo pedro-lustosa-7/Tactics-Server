@@ -34,14 +34,11 @@ defineProperties: {
       // Caso método passado não seja suportado por nenhuma operação de roteamento, indica isso
       if( !router.allowedMethods.includes( method ) ) return resolve( { status: 405 } );
 
-      // Para caso método seja o 'PUT'
-      if( method == 'PUT' ) {
-        // Caso tenha sido requisitada uma ação, retorna execução da ação
-        if( path.startsWith( '/actions/' ) ) return resolve( await router.checkAction( request, response, path.slice( '/actions/'.length ), userName ) );
+      // Caso tenha sido requisitada uma ação, retorna execução da ação
+      if( path.startsWith( '/actions/' ) ) return resolve( await router.checkAction( request, response, path.slice( '/actions/'.length ), userName ) );
 
-        // Indica que método não é suportado nas condições atuais
-        return resolve( { status: 405 } );
-      }
+      // Caso método seja o 'PUT', indica que ele não é suportado nas condições atuais
+      if( method == 'PUT' ) return resolve( { status: 405 } );
 
       // Tenta acessar diretório ou arquivo passado, e caso ele não seja acessível indica que página de arquivo não encontrado deve ser enviada
       m.fileSystem.stat( sitePath ).then( stats => ( checkPathExecution = checkPath( stats ) ).next(), error => resolve( { status: 404 } ) );
@@ -155,6 +152,29 @@ defineProperties: {
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
       }
+      // Para caso se deseje carregar os dados de um usuário
+      case 'load-user-data': {
+        // Identificadores
+        var userData = userName ? ( await m.user.get( userName ) ) : {};
+
+        // Para caso não exista um usuário logado
+        if( !userName ) {
+          // Captura dados da sessão atual
+          let sessionData = await m.session.get( await m.session.touch( request, response, userName ) );
+
+          // Indica que usuário é um visitante
+          userData.name = 'guest';
+
+          // Define foto de perfil do usuário como a padrão de novos usuários
+          userData.photo = m.uri.defaultUserPhoto;
+
+          // Atribui a usuário baralhos padrão do jogo
+          userData.decks = sessionData.decks;
+        }
+
+        // Retorna dados do usuário
+        return { status: 200, content: JSON.stringify( userData ), contentType: 'application/json' };
+      }
       // Para caso se deseje salvar ou atualizar um baralho
       case 'save-deck':
       case 'update-deck': {
@@ -170,14 +190,6 @@ defineProperties: {
 
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
-      }
-      // Para caso se deseje carregar um baralho
-      case 'load-deck': {
-        // Identificadores
-        var decks = userName ? ( await m.user.get( userName ) ).decks : ( await m.session.get( await m.session.touch( request, response, userName ) ) ).decks;
-
-        // Retorna baralhos do usuário ou da sessão
-        return { status: 200, content: JSON.stringify( { decks: decks } ), contentType: 'application/json' };
       }
       // Para caso se deseje alterar o idioma do site
       case 'change-site-lang': {

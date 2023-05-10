@@ -53,8 +53,9 @@ defineProperties: {
         userFile = usersDir + `/${ userName }.json`,
         userData = {
           name: userName,
+          photo: m.uri.defaultUserPhoto,
           language: m.language.setDefault( request ),
-          decks: []
+          decks: m.storage.starterDecks
         };
 
     // Cria arquivo do usuário
@@ -120,7 +121,7 @@ defineProperties: {
     if( targetDeck ) Object.assign( targetDeck, deck )
 
     // Do contrário, adiciona baralho passado ao arranjo de baralhos
-    else decks.push( deck );
+    else decks.unshift( deck );
 
     // Atualiza conteúdo do arquivo do usuário
     await m.fileSystem.writeFile( userFile, JSON.stringify( userData ) );
