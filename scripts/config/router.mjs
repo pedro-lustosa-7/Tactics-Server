@@ -175,18 +175,31 @@ defineProperties: {
         // Retorna dados do usuário
         return { status: 200, content: JSON.stringify( userData ), contentType: 'application/json' };
       }
-      // Para caso se deseje salvar ou atualizar um baralho
+      // Para caso se deseje salvar, replicar ou atualizar um baralho
       case 'save-deck':
+      case 'copy-deck':
       case 'update-deck': {
         // Identificadores
-        let deck = request.body,
+        let { deck, index = 0 } = request.body,
             sessionId = await m.session.touch( request, response, userName );
 
         // Caso exista um usuário, salva baralho no arranjo de baralhos do usuário; do contrário, salva-o no arranjo de baralhos da sessão
-        userName ? await m.user.addDeck( userName, deck ) : await m.session.addDeck( sessionId, deck );
+        userName ? await m.user.addDeck( userName, deck, index ) : await m.session.addDeck( sessionId, deck, index );
 
         // Caso baralho tenha sido salvo pela primeira vez, registra essa ação
         if( actionName == 'save-deck' ) await m.session.addAction( sessionId, 'built-deck' );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
+      // Para caso se deseje remover um baralho
+      case 'remove-deck': {
+        // Identificadores
+        let { deckName } = request.body,
+            sessionId = await m.session.touch( request, response, userName );
+
+        // Caso exista um usuário, remove baralho do arranjo de baralhos do usuário; do contrário, remove-o do arranjo de baralhos da sessão
+        userName ? await m.user.removeDeck( userName, deckName ) : await m.session.removeDeck( sessionId, deckName );
 
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };

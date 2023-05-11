@@ -260,11 +260,12 @@ defineProperties: {
   }
 
   // Adiciona baralho aos baralhos da sessão
-  session.addDeck = async function ( sessionId, deck ) {
+  session.addDeck = async function ( sessionId, deck, index = 0 ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( sessionId && typeof sessionId == 'string' );
       m.assert( deck.constructor == Object );
+      m.assert( Number.isInteger( index ) && index >= 0 );
     }
 
     // Identificadores
@@ -274,11 +275,39 @@ defineProperties: {
         { decks } = sessionData,
         targetDeck = decks.find( sessionDeck => sessionDeck.name == deck.name );
 
-    // Caso tenha sido encontrado um baralho com o nome passado, atualiza suas propriedades
-    if( targetDeck ) Object.assign( targetDeck, deck )
+    // Para caso tenha sido encontrado um baralho com o nome passado
+    if( targetDeck ) {
+      // Atualiza propriedades do baralho
+      Object.assign( targetDeck, deck );
+
+      // Altera posição do baralho em seu arranjo
+      decks.splice( index, 0, decks.splice( decks.indexOf( targetDeck ), 1 ).pop() );
+    }
 
     // Do contrário, adiciona baralho passado ao arranjo de baralhos
-    else decks.unshift( deck );
+    else decks.splice( index, 0, deck );
+
+    // Atualiza conteúdo do arquivo da sessão
+    await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
+
+    // Retorna id da sessão
+    return sessionId;
+  }
+
+  // Remove baralho dos baralhos da sessão
+  session.removeDeck = async function ( sessionId, deckName ) {
+    // Validação
+    if( m.app.isInDevelopment ) m.assert( [ sessionId, deckName ].every( value => value && typeof value == 'string' ) );
+
+    // Identificadores
+    var { sessionsDir } = m.uri,
+        sessionFile = sessionsDir + `/${ sessionId }.json`,
+        sessionData = await this.get( sessionId ),
+        { decks } = sessionData,
+        targetDeckIndex = decks.findIndex( sessionDeck => sessionDeck.name == deckName );
+
+    // Caso tenha sido encontrado um baralho com o nome passado, remove-o do arranjo de baralhos
+    if( targetDeckIndex != -1 ) decks.splice( targetDeckIndex, 1 );
 
     // Atualiza conteúdo do arquivo da sessão
     await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );

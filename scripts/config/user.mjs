@@ -103,11 +103,12 @@ defineProperties: {
   }
 
   // Adiciona baralho aos baralhos do usuário
-  user.addDeck = async function ( userName, deck ) {
+  user.addDeck = async function ( userName, deck, index = 0 ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( userName && typeof userName == 'string' );
       m.assert( deck.constructor == Object );
+      m.assert( Number.isInteger( index ) && index >= 0 );
     }
 
     // Identificadores
@@ -117,11 +118,39 @@ defineProperties: {
         { decks } = userData,
         targetDeck = decks.find( userDeck => userDeck.name == deck.name );
 
-    // Caso tenha sido encontrado um baralho com o nome passado, atualiza suas propriedades
-    if( targetDeck ) Object.assign( targetDeck, deck )
+    // Para caso tenha sido encontrado um baralho com o nome passado
+    if( targetDeck ) {
+      // Atualiza propriedades do baralho
+      Object.assign( targetDeck, deck );
+
+      // Altera posição do baralho em seu arranjo
+      decks.splice( index, 0, decks.splice( decks.indexOf( targetDeck ), 1 ).pop() );
+    }
 
     // Do contrário, adiciona baralho passado ao arranjo de baralhos
-    else decks.unshift( deck );
+    else decks.splice( index, 0, deck );
+
+    // Atualiza conteúdo do arquivo do usuário
+    await m.fileSystem.writeFile( userFile, JSON.stringify( userData ) );
+
+    // Retorna nome do usuário
+    return userName;
+  }
+
+  // Remove baralho dos baralhos do usuário
+  user.removeDeck = async function ( userName, deckName ) {
+    // Validação
+    if( m.app.isInDevelopment ) m.assert( [ userName, deckName ].every( value => value && typeof value == 'string' ) );
+
+    // Identificadores
+    var { usersDir } = m.uri,
+        userFile = usersDir + `/${ userName }.json`,
+        userData = await this.get( userName ),
+        { decks } = userData,
+        targetDeckIndex = decks.findIndex( userDeck => userDeck.name == deckName );
+
+    // Caso tenha sido encontrado um baralho com o nome passado, remove-o do arranjo de baralhos
+    if( targetDeckIndex != -1 ) decks.splice( targetDeckIndex, 1 );
 
     // Atualiza conteúdo do arquivo do usuário
     await m.fileSystem.writeFile( userFile, JSON.stringify( userData ) );
