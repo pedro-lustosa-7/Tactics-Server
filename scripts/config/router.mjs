@@ -15,13 +15,12 @@ defineProperties: {
   router.allowedMethods = [ 'GET', 'HEAD', 'PUT' ];
 
   // Realiza ação em função do endereço passado
-  router.route = function ( request, response, path, userName ) {
+  router.route = function ( request, response, path ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( request instanceof m.http.IncomingMessage );
       m.assert( response instanceof m.http.ServerResponse );
       m.assert( path && typeof path == 'string' );
-      m.assert( !userName || typeof userName == 'string' );
     }
 
     // Retorna promessa com ação de roteamento a ser feita
@@ -35,7 +34,7 @@ defineProperties: {
       if( !router.allowedMethods.includes( method ) ) return resolve( { status: 405 } );
 
       // Caso tenha sido requisitada uma ação, retorna execução da ação
-      if( path.startsWith( '/actions/' ) ) return resolve( await router.checkAction( request, response, path.slice( '/actions/'.length ), userName ) );
+      if( path.startsWith( '/actions/' ) ) return resolve( await router.checkAction( request, response, path.slice( '/actions/'.length ) ) );
 
       // Caso método seja o 'PUT', indica que ele não é suportado nas condições atuais
       if( method == 'PUT' ) return resolve( { status: 405 } );
@@ -130,13 +129,16 @@ defineProperties: {
   }
 
   // Executa ação requisitada
-  router.checkAction = async function ( request, response, actionName, userName ) {
+  router.checkAction = async function ( request, response, actionName ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( request instanceof m.http.IncomingMessage );
       m.assert( response instanceof m.http.ServerResponse );
-      m.assert( [ actionName, userName ].every( parameter => !parameter || typeof parameter == 'string' ) );
+      m.assert( typeof actionName == 'string' );
     }
+
+    // Identificadores
+    var userName = request.authUser;
 
     // Executa operação com base no nome da ação passada
     switch( actionName ) {
@@ -162,8 +164,8 @@ defineProperties: {
           // Captura dados da sessão atual
           let sessionData = await m.session.get( await m.session.touch( request, response, userName ) );
 
-          // Indica que usuário é um visitante
-          userData.name = 'guest';
+          // Indica que usuário é um não autenticado
+          userData.name = m.user.gobalName;
 
           // Define foto de perfil do usuário como a padrão de novos usuários
           userData.photo = m.uri.defaultUserPhoto;
@@ -204,8 +206,35 @@ defineProperties: {
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
       }
+      // Para caso se deseje renomear um baralho
+      case 'rename-deck': {
+        // Identificadores
+        let { deck, formerName, index = 0 } = request.body,
+            sessionId = await m.session.touch( request, response, userName );
+
+        // Para caso usuário esteja logado
+        if( userName ) {
+          // Remove dos baralhos do usuário o baralho de nome original
+          await m.user.removeDeck( userName, formerName );
+
+          // Adiciona baralho renomeado aos baralhos do usuário
+          await m.user.addDeck( userName, deck, index );
+        }
+
+        // Do contrário
+        else {
+          // Remove dos baralhos da sessão o baralho de nome original
+          await m.session.removeDeck( sessionId, formerName );
+
+          // Adiciona baralho renomeado aos baralhos da sessão
+          await m.session.addDeck( sessionId, deck, index );
+        }
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
       // Para caso se deseje alterar o idioma do site
-      case 'change-site-lang': {
+      case 'change-language': {
         // Identificadores
         let { language } = request.body;
 

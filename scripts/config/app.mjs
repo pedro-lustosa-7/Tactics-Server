@@ -118,7 +118,7 @@ defineProperties: {
       request.addListener( 'data', dataChunk => requestBodyChunks.push( dataChunk ) );
 
       // Verifica autenticação de acesso, e captura nome do usuário autenticado
-      let userName = await m.auth.check( request, response, searchParams );
+      let userName = request.authUser = await m.auth.check( request, response, searchParams );
 
       // Não continua processamento se requisição estiver encerrada
       if( response.writableEnded ) return;
@@ -153,7 +153,7 @@ defineProperties: {
       }
 
       // Captura informações para montagem da resposta
-      let { status, path: responsePath = '', content, contentType } = await m.router.route( request, response, requestPath, userName );
+      let { status, path: responsePath = '', content, contentType } = await m.router.route( request, response, requestPath );
 
       // Define status da resposta
       response.statusCode = status;

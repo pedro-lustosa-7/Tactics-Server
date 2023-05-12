@@ -8,6 +8,9 @@ export const user = {};
 
 /// Propriedades iniciais
 defineProperties: {
+  // Nome de usuário a apontar usuários não autenticados
+  user.gobalName = 'guest';
+
   // Atualiza data de acesso do arquivo do usuário passado, ou o cria caso ele não exista
   user.touch = async function ( userName, request ) {
     // Validação

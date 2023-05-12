@@ -97,7 +97,7 @@ defineProperties: {
     try {
       // Define dados da sessão a serem atualizados
       let dataObject = {
-        'user': userName || 'guest',
+        'user': userName || m.user.gobalName,
         'accessDate.last': ( new Date() ).oToUTCDate( true, true )
       };
 
@@ -129,7 +129,7 @@ defineProperties: {
         sessionFile = `${ sessionsDir }/${ sessionId }.json`,
         userAgentData = m.UAParser( request.headers[ 'user-agent' ] ),
         sessionData = {
-          user: userName || 'guest',
+          user: userName || m.user.gobalName,
           language: userName ? ( await m.user.get( userName ) ).language : m.language.setDefault( request ),
           ip: request.socket.remoteAddress,
           finalIp: request.headers[ 'x-forwarded-for' ]?.replace( /,.*/, '' ) ?? null,
