@@ -35,104 +35,101 @@ defineProperties: {
     setInterval( this.filter.bind( this ), this.filterTime );
   }
 
-  // Busca id da sessão atual
-  session.fetch = function ( request, response, index = 0 ) {
-    // Validação
-    if( m.app.isInDevelopment ) {
-      m.assert( request instanceof m.http.IncomingMessage );
-      m.assert( response instanceof m.http.ServerResponse );
-      m.assert( Number.isInteger( index ) && index >= 0 );
-    }
-
-    // Identificadores
-    var serverCookies = ( function () {
-          // Procura por cookie de sessão no cabeçalho 'Set-Cookie'
-          findInResponse: {
-            // Não executa bloco caso índice seja maior que 0
-            if( index ) break findInResponse;
-
-            // Identificadores
-            let responseCookies = response.getHeader( 'Set-Cookie' );
-
-            // Para caso valor de 'Set-Cookie' seja uma string
-            if( typeof responseCookies == 'string' ) {
-              // Caso cookie seja o da sessão, retorna-o em um arranjo
-              if( responseCookies.startsWith( `${ this.cookieName }=` ) ) return [ responseCookies ];
-            }
-
-            // Para caso valor de 'Set-Cookie' seja um arranjo
-            else if( Array.isArray( responseCookies ) ) {
-              // Caso cookie de sessão exista dentro do arranjo, retorna-o
-              if( responseCookies = responseCookies.find( cookie => cookie.startsWith( `${ this.cookieName }=` ) ) ) return [ responseCookies ];
-            }
-          }
-
-          // Retorna eventuais cookies da sessão passados pelo navegador
-          return request.headers.cookie?.split( ';' ).filter( cookie => cookie.trim().startsWith( `${ this.cookieName }=` ) );
-        } ).call( this ),
-        serverCookie = serverCookies?.[ index ],
-        sessionId = serverCookie?.slice( serverCookie.indexOf( '=' ) + 1 );
-
-    // Retorna id da sessão, ou indica que ele não foi encontrado
-    return sessionId || false;
-  }
-
   // Atualiza data de acesso do arquivo da sessão atual, ou, caso sessão não exista, cria-a
-  session.touch = async function ( request, response, userName, index = 0 ) {
+  session.touch = async function ( request, response, index = 0 ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( request instanceof m.http.IncomingMessage );
       m.assert( response instanceof m.http.ServerResponse );
-      m.assert( !userName || typeof userName == 'string' );
       m.assert( Number.isInteger( index ) && index >= 0 );
     }
 
     // Identificadores
-    var sessionId = this.fetch( request, response, index );
+    var { authUser } = request,
+        sessionId = fetchId.call( this );
 
     // Caso ainda não haja um ID de sessão, cria-o
-    if( !sessionId ) return this.create( request, response, userName );
+    if( !sessionId ) return this.create( request, response );
 
     // Modifica arquivo da sessão alvo, quando já existente
     try {
       // Define dados da sessão a serem atualizados
       let dataObject = {
-        'user': userName || m.user.gobalName,
         'accessDate.last': ( new Date() ).oToUTCDate( true, true )
       };
 
+      // Caso haja um usuário autenticado, adiciona-o às propriedades para atualização
+      if( authUser ) dataObject[ 'user' ] = authUser;
+
       // Modificação do arquivo
-      await this.set( sessionId, dataObject );
+      await this.setOnJson( sessionId, dataObject );
     }
     // Para caso arquivo da sessão ainda não exista
     catch( error ) {
       // Torna a tentar manipular ou criar arquivo de sessão, tomando como referência outro cookie de mesmo nome a ser procurado
-      return this.touch( request, response, userName, ++index );
+      return this.touch( request, response, ++index );
     }
 
     // Retorna id da sessão
     return sessionId;
+
+    // Funções
+
+    /// Busca id da sessão atual
+    function fetchId() {
+      // Identificadores
+      var serverCookies = ( function () {
+            // Procura por cookie de sessão no cabeçalho 'Set-Cookie'
+            findInResponse: {
+              // Não executa bloco caso índice seja maior que 0
+              if( index ) break findInResponse;
+
+              // Identificadores
+              let responseCookies = response.getHeader( 'Set-Cookie' );
+
+              // Para caso valor de 'Set-Cookie' seja uma string
+              if( typeof responseCookies == 'string' ) {
+                // Caso cookie seja o da sessão, retorna-o em um arranjo
+                if( responseCookies.startsWith( `${ this.cookieName }=` ) ) return [ responseCookies ];
+              }
+
+              // Para caso valor de 'Set-Cookie' seja um arranjo
+              else if( Array.isArray( responseCookies ) ) {
+                // Caso cookie de sessão exista dentro do arranjo, retorna-o
+                if( responseCookies = responseCookies.find( cookie => cookie.startsWith( `${ this.cookieName }=` ) ) ) return [ responseCookies ];
+              }
+            }
+
+            // Retorna eventuais cookies da sessão passados pelo navegador
+            return request.headers.cookie?.split( ';' ).filter( cookie => cookie.trim().startsWith( `${ this.cookieName }=` ) );
+          } ).call( this ),
+          serverCookie = serverCookies?.[ index ],
+          sessionId = serverCookie?.slice( serverCookie.indexOf( '=' ) + 1 );
+
+      // Retorna id da sessão, ou indica que ele não foi encontrado
+      return sessionId || false;
+    }
   }
 
   // Gera nova sessão
-  session.create = async function ( request, response, userName ) {
+  session.create = async function ( request, response ) {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( request instanceof m.http.IncomingMessage );
       m.assert( response instanceof m.http.ServerResponse );
-      m.assert( !userName || typeof userName == 'string' );
     }
 
     // Identificadores
-    var { sessionsDir, decksDir } = m.uri,
+    var { authUser } = request,
+        { sessionsDir } = m.uri,
         sessionId = m.crypto.randomUUID(),
         sessionFile = `${ sessionsDir }/${ sessionId }.json`,
         userAgentData = m.UAParser( request.headers[ 'user-agent' ] ),
         sessionData = {
-          user: userName || m.user.gobalName,
-          language: userName ? ( await m.user.get( userName ) ).language : m.language.setDefault( request ),
-          ip: request.socket.remoteAddress,
-          finalIp: request.headers[ 'x-forwarded-for' ]?.replace( /,.*/, '' ) ?? null,
+          user: authUser || m.user.gobalName,
+          language: authUser ? ( await m.user.getFromJson( authUser ) ).language : m.language.setDefault( request ),
+          ip: request.socket.remoteAddress.replace( /^::ffff:/, '' ),
+          finalIp: request.headers[ 'x-forwarded-for' ]?.replace( /,.*/, '' ).replace( /^::ffff:/, '' ) ?? null,
           accessDate: {
             first: ( new Date() ).oToUTCDate( true, true )
           },
@@ -161,41 +158,28 @@ defineProperties: {
     return sessionId;
   }
 
-  // Retorna dados da sessão passada
-  session.get = async function ( sessionId ) {
+  // Adiciona ação alvo a dados da sessão alvo, caso ainda não exista lá
+  session.addAction = async function( sessionId, actionName ) {
     // Validação
-    if( m.app.isInDevelopment ) m.assert( sessionId && typeof sessionId == 'string' );
+    if( m.app.isInDevelopment ) m.assert( [ sessionId, actionName ].every( value => value && typeof value == 'string' ) );
 
     // Identificadores
     var { sessionsDir } = m.uri,
         sessionFile = sessionsDir + `/${ sessionId }.json`,
-        sessionData = await m.fileSystem.readFile( sessionFile, 'utf8' );
+        sessionData = await this.getFromJson( sessionId ),
+        { actions } = sessionData;
 
-    // Retorna dados da sessão em um objeto literal
-    return JSON.parse( sessionData );
-  }
+    // Não realiza operação caso ação já exista no arranjo de ações
+    if( actions.includes( actionName ) ) return sessionId;
 
-  // Adiciona novos dados à sessão passada
-  session.set = async function ( sessionId, dataObject ) {
-    // Validação
-    if( m.app.isInDevelopment ) {
-      m.assert( sessionId && typeof sessionId == 'string' );
-      m.assert( dataObject?.constructor == Object );
-    }
+    // Inclui ação no arranjo de ações
+    actions.push( actionName );
 
-    // Identificadores
-    var { sessionsDir } = m.uri,
-        sessionFile = sessionsDir + `/${ sessionId }.json`,
-        sessionData = await this.get( sessionId );
-
-    // Atribui propriedades passadas a dados da sessão
-    Object.oSetProperties( sessionData, dataObject );
-
-    // Inseri no arquivo da sessão seus dados atualizados
+    // Atualiza conteúdo do arquivo da sessão
     await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
 
-    // Retorna dados atualizados da sessão
-    return sessionData;
+    // Retorna id da sessão
+    return sessionId;
   }
 
   // Registra conteúdo da sessão passada no arquivo de logs de sessões
@@ -205,7 +189,7 @@ defineProperties: {
 
     // Identificadores
     var { sessionsLog } = m.uri,
-        sessionData = await this.get( sessionId ),
+        sessionData = await this.getFromJson( sessionId ),
         deviceName = sessionData.device.type[ 0 ].toUpperCase() + sessionData.device.type.slice( 1 ),
         logText = '';
 
@@ -235,85 +219,20 @@ defineProperties: {
     return m.fileSystem.appendFile( sessionsLog, logText );
   }
 
-  // Adiciona ação alvo a dados da sessão alvo, caso ainda não exista lá
-  session.addAction = async function( sessionId, actionName ) {
+  // Remove sessão de ID passado
+  session.remove = async function( sessionId, isToLog = !m.app.isInDevelopment ) {
     // Validação
-    if( m.app.isInDevelopment ) m.assert( [ sessionId, actionName ].every( value => value && typeof value == 'string' ) );
+    if( m.app.isInDevelopment ) m.assert( sessionId && typeof sessionId == 'string' );
 
     // Identificadores
     var { sessionsDir } = m.uri,
-        sessionFile = sessionsDir + `/${ sessionId }.json`,
-        sessionData = await this.get( sessionId ),
-        { actions } = sessionData;
+        sessionFile = sessionsDir + `/${ sessionId }.json`;
 
-    // Não realiza operação caso ação já exista no arranjo de ações
-    if( actions.includes( actionName ) ) return sessionId;
+    // Caso tenha sido explicitado o registro do conteúdo da sessão, antes da remoção o adiciona ao arquivo de logs
+    if( isToLog ) await this.log( sessionId );
 
-    // Inclui ação no arranjo de ações
-    actions.push( actionName );
-
-    // Atualiza conteúdo do arquivo da sessão
-    await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
-
-    // Retorna id da sessão
-    return sessionId;
-  }
-
-  // Adiciona baralho aos baralhos da sessão
-  session.addDeck = async function ( sessionId, deck, index = 0 ) {
-    // Validação
-    if( m.app.isInDevelopment ) {
-      m.assert( sessionId && typeof sessionId == 'string' );
-      m.assert( deck.constructor == Object );
-      m.assert( Number.isInteger( index ) && index >= 0 );
-    }
-
-    // Identificadores
-    var { sessionsDir } = m.uri,
-        sessionFile = sessionsDir + `/${ sessionId }.json`,
-        sessionData = await this.get( sessionId ),
-        { decks } = sessionData,
-        targetDeck = decks.find( sessionDeck => sessionDeck.name == deck.name );
-
-    // Para caso tenha sido encontrado um baralho com o nome passado
-    if( targetDeck ) {
-      // Atualiza propriedades do baralho
-      Object.assign( targetDeck, deck );
-
-      // Altera posição do baralho em seu arranjo
-      decks.splice( index, 0, decks.splice( decks.indexOf( targetDeck ), 1 ).pop() );
-    }
-
-    // Do contrário, adiciona baralho passado ao arranjo de baralhos
-    else decks.splice( index, 0, deck );
-
-    // Atualiza conteúdo do arquivo da sessão
-    await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
-
-    // Retorna id da sessão
-    return sessionId;
-  }
-
-  // Remove baralho dos baralhos da sessão
-  session.removeDeck = async function ( sessionId, deckName ) {
-    // Validação
-    if( m.app.isInDevelopment ) m.assert( [ sessionId, deckName ].every( value => value && typeof value == 'string' ) );
-
-    // Identificadores
-    var { sessionsDir } = m.uri,
-        sessionFile = sessionsDir + `/${ sessionId }.json`,
-        sessionData = await this.get( sessionId ),
-        { decks } = sessionData,
-        targetDeckIndex = decks.findIndex( sessionDeck => sessionDeck.name == deckName );
-
-    // Caso tenha sido encontrado um baralho com o nome passado, remove-o do arranjo de baralhos
-    if( targetDeckIndex != -1 ) decks.splice( targetDeckIndex, 1 );
-
-    // Atualiza conteúdo do arquivo da sessão
-    await m.fileSystem.writeFile( sessionFile, JSON.stringify( sessionData ) );
-
-    // Retorna id da sessão
-    return sessionId;
+    // Remove arquivo relacionado à sessão
+    return m.fileSystem.unlink( sessionFile );
   }
 
   // Remove sessões segundo o tempo desde que seu arquivo foi acessado pela última vez
@@ -342,19 +261,6 @@ defineProperties: {
     }
   }
 
-  // Remove sessão de ID passado
-  session.remove = async function( sessionId, isToLog = m.app.isInDevelopment ) {
-    // Validação
-    if( m.app.isInDevelopment ) m.assert( sessionId && typeof sessionId == 'string' );
-
-    // Identificadores
-    var { sessionsDir } = m.uri,
-        sessionFile = sessionsDir + `/${ sessionId }.json`;
-
-    // Caso tenha sido explicitado o registro do conteúdo da sessão, antes da remoção o adiciona ao arquivo de logs
-    if( isToLog ) await this.log( sessionId );
-
-    // Remove arquivo relacionado à sessão
-    return m.fileSystem.unlink( sessionFile );
-  }
+  // Adiciona mistura para gerenciamento de arquivos
+  Object.assign( session, m.jsonFileManager.call( session, m.uri.sessionsDir, { isToManageDecks: true } ) );
 }

@@ -13,13 +13,13 @@ defineProperties: {
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( fileContent && typeof fileContent == 'string' );
-      m.assert( Object.keys( config ).every( key => [ 'userName', 'sessionId', 'url', 'referrer' ].includes( key ) ) );
-      m.assert( [ 'userName', 'sessionId', 'url', 'referrer' ].every( value => config[ value ] === undefined || typeof config[ value ] == 'string' ) );
+      m.assert( Object.keys( config ).every( key => [ 'authUser', 'sessionId', 'url', 'referrer' ].includes( key ) ) );
+      m.assert( [ 'authUser', 'sessionId', 'url', 'referrer' ].every( value => config[ value ] === undefined || typeof config[ value ] == 'string' ) );
     }
 
     // Identificadores
-    var { userName, sessionId, url, referrer } = config,
-        sessionLanguage = sessionId ? ( await m.session.get( sessionId ) ).language : 'en';
+    var { authUser, sessionId, url, referrer } = config,
+        sessionLanguage = sessionId ? ( await m.session.getFromJson( sessionId ) ).language : 'en';
 
     // Inicia leitura do arquivo de HTML
     return new Promise( function ( resolve, reject ) {
@@ -69,8 +69,8 @@ defineProperties: {
         var node = window.node = {};
 
         // Atribuição de dados pertinentes do servidor à janela
-        [ node.siteRoot, node.gameRoot, node.session, node.user, node.fileSystem, node.userName, node.sessionId, node.sessionLanguage ] =
-        [ m.uri.siteRoot, m.uri.gameRoot, m.session, m.user, m.fileSystem, userName, sessionId, sessionLanguage ];
+        [ node.siteRoot, node.gameRoot, node.session, node.user, node.fileSystem, node.authUser, node.sessionId, node.sessionLanguage ] =
+        [ m.uri.siteRoot, m.uri.gameRoot, m.session, m.user, m.fileSystem, authUser, sessionId, sessionLanguage ];
 
         // Adiciona evento para continuidade das operações após todos os scripts da janela terem sido executados
         window.addEventListener( 'nodeScriptsFinished', event => formatExecution.next() );

@@ -12,7 +12,7 @@ defineProperties: {
   router.directoryIndex = [ 'index.html' ];
 
   // Define métodos suportados para operações de roteamento
-  router.allowedMethods = [ 'GET', 'HEAD', 'PUT' ];
+  router.allowedMethods = [ 'GET', 'HEAD', 'PATCH' ];
 
   // Realiza ação em função do endereço passado
   router.route = function ( request, response, path ) {
@@ -33,11 +33,17 @@ defineProperties: {
       // Caso método passado não seja suportado por nenhuma operação de roteamento, indica isso
       if( !router.allowedMethods.includes( method ) ) return resolve( { status: 405 } );
 
-      // Caso tenha sido requisitada uma ação, retorna execução da ação
-      if( path.startsWith( '/actions/' ) ) return resolve( await router.checkAction( request, response, path.slice( '/actions/'.length ) ) );
+      // Para caso método seja o 'PATCH'
+      if( method == 'PATCH' ) {
+        // Caso não tenha sido requisitada uma ação, indica que método não é suportado nas condições atuais
+        if( !path.startsWith( '/actions/' ) ) return resolve( { status: 405 } );
 
-      // Caso método seja o 'PUT', indica que ele não é suportado nas condições atuais
-      if( method == 'PUT' ) return resolve( { status: 405 } );
+        // Caso requisição não provenha do site, invalida-a
+        if( request.headers[ 'sec-fetch-site' ] != 'same-origin' ) return resolve( { status: 403 } );
+
+        // Retorna execução da ação
+        return resolve( await router.checkAction( request, response, path.slice( '/actions/'.length ) ) );
+      }
 
       // Tenta acessar diretório ou arquivo passado, e caso ele não seja acessível indica que página de arquivo não encontrado deve ser enviada
       m.fileSystem.stat( sitePath ).then( stats => ( checkPathExecution = checkPath( stats ) ).next(), error => resolve( { status: 404 } ) );
@@ -137,16 +143,13 @@ defineProperties: {
       m.assert( typeof actionName == 'string' );
     }
 
-    // Identificadores
-    var userName = request.authUser;
-
     // Executa operação com base no nome da ação passada
     switch( actionName ) {
       // Para caso se deseje registrar uma ação
       case 'log-action': {
         // Identificadores
         let { actionToLog } = request.body,
-            sessionId = await m.session.touch( request, response, userName );
+            sessionId = await m.session.touch( request, response );
 
         // Registra na sessão alvo ação
         await m.session.addAction( sessionId, actionToLog );
@@ -157,14 +160,18 @@ defineProperties: {
       // Para caso se deseje carregar os dados de um usuário
       case 'load-user-data': {
         // Identificadores
-        var userData = userName ? ( await m.user.get( userName ) ) : {};
+        let userName = request.body.user ?? request.authUser,
+            userData = userName ? await m.user.getFromJson( userName ) : {};
 
-        // Para caso não exista um usuário logado
+        // Caso haja um usuário logado e tenha sido especificado um usuário global, aponta que ação não é praticável
+        if( request.authUser && !userName ) return { status: 422 };
+
+        // Para caso não exista um usuário especificado
         if( !userName ) {
           // Captura dados da sessão atual
-          let sessionData = await m.session.get( await m.session.touch( request, response, userName ) );
+          let sessionData = await m.session.getFromJson( await m.session.touch( request, response ) );
 
-          // Indica que usuário é um não autenticado
+          // Indica que usuário é um de sessão
           userData.name = m.user.gobalName;
 
           // Define foto de perfil do usuário como a padrão de novos usuários
@@ -177,19 +184,64 @@ defineProperties: {
         // Retorna dados do usuário
         return { status: 200, content: JSON.stringify( userData ), contentType: 'application/json' };
       }
-      // Para caso se deseje salvar, replicar ou atualizar um baralho
-      case 'save-deck':
+      // Para caso se deseje alterar o idioma do site
+      case 'change-language': {
+        // Identificadores
+        let { user: userName = request.authUser, language } = request.body;
+
+        // Caso um idioma não tenha sido passado ou não seja suportado, indica que requisição é inválida
+        if( !m.language.available.includes( language ) ) return { status: 400 };
+
+        // Caso haja um usuário logado e tenha sido especificado um usuário global, aponta que ação não é praticável
+        if( request.authUser && !userName ) return { status: 422 };
+
+        // Para caso usuário especificado seja igual ao autenticado
+        if( userName == request.authUser ) {
+          // Captura Id da sessão
+          let sessionId = await m.session.touch( request, response );
+
+          // Altera idioma da sessão atual
+          await m.session.setOnJson( sessionId, { 'language': language } );
+
+          // Indica que o requisitante alterou o idioma para o passado
+          await m.session.addAction( sessionId, `changed-language-to-${ language }` );
+        }
+
+        // Caso exista um usuário especificado, altera seu idioma
+        if( userName ) await m.user.setOnJson( userName, { 'language': language } );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
+      // Para caso se deseje salvar um baralho
+      case 'save-deck': {
+        // Identificadores
+        let { user: userName = request.authUser, deck, index = 0 } = request.body,
+            sessionId = !userName || userName == request.authUser ? await m.session.touch( request, response ) : '';
+
+        // Caso haja um usuário logado e tenha sido especificado um usuário global, aponta que ação não é praticável
+        if( request.authUser && !userName ) return { status: 422 };
+
+        // Caso exista um usuário especificado, salva baralho no arranjo de baralhos do usuário; do contrário, salva-o no arranjo de baralhos da sessão
+        userName ? await m.user.addJsonDeck( userName, deck, index ) : await m.session.addJsonDeck( sessionId, deck, index );
+
+        // Caso usuário especificado seja igual ao autenticado, registra ação de salvar baralho
+        if( userName == request.authUser ) await m.session.addAction( sessionId, 'built-deck' );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
+      // Para caso se deseje replicar ou atualizar um baralho
       case 'copy-deck':
       case 'update-deck': {
         // Identificadores
-        let { deck, index = 0 } = request.body,
-            sessionId = await m.session.touch( request, response, userName );
+        let { user: userName = request.authUser, deck, index = 0 } = request.body;
 
-        // Caso exista um usuário, salva baralho no arranjo de baralhos do usuário; do contrário, salva-o no arranjo de baralhos da sessão
-        userName ? await m.user.addDeck( userName, deck, index ) : await m.session.addDeck( sessionId, deck, index );
+        // Caso haja um usuário logado e tenha sido especificado um usuário global, aponta que ação não é praticável
+        if( request.authUser && !userName ) return { status: 422 };
 
-        // Caso baralho tenha sido salvo pela primeira vez, registra essa ação
-        if( actionName == 'save-deck' ) await m.session.addAction( sessionId, 'built-deck' );
+        // Caso exista um usuário especificado, manipula baralho no arranjo de baralhos do usuário; do contrário, o faz no arranjo de baralhos da sessão
+        userName ? await m.user.addJsonDeck( userName, deck, index ) : await m.session.addJsonDeck( await m.session.touch( request, response ), deck, index );
 
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
@@ -197,11 +249,13 @@ defineProperties: {
       // Para caso se deseje remover um baralho
       case 'remove-deck': {
         // Identificadores
-        let { deckName } = request.body,
-            sessionId = await m.session.touch( request, response, userName );
+        let { user: userName = request.authUser, deckName } = request.body;
+
+        // Caso haja um usuário logado e tenha sido especificado um usuário global, aponta que ação não é praticável
+        if( request.authUser && !userName ) return { status: 422 };
 
         // Caso exista um usuário, remove baralho do arranjo de baralhos do usuário; do contrário, remove-o do arranjo de baralhos da sessão
-        userName ? await m.user.removeDeck( userName, deckName ) : await m.session.removeDeck( sessionId, deckName );
+        userName ? await m.user.removeJsonDeck( userName, deckName ) : await m.session.removeJsonDeck( await m.session.touch( request, response ), deckName );
 
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
@@ -209,49 +263,31 @@ defineProperties: {
       // Para caso se deseje renomear um baralho
       case 'rename-deck': {
         // Identificadores
-        let { deck, formerName, index = 0 } = request.body,
-            sessionId = await m.session.touch( request, response, userName );
+        let { user: userName = request.authUser, deck, formerName, index = 0 } = request.body;
 
-        // Para caso usuário esteja logado
+        // Para caso haja um usuário especificado
         if( userName ) {
           // Remove dos baralhos do usuário o baralho de nome original
-          await m.user.removeDeck( userName, formerName );
+          await m.user.removeJsonDeck( userName, formerName );
 
           // Adiciona baralho renomeado aos baralhos do usuário
-          await m.user.addDeck( userName, deck, index );
+          await m.user.addJsonDeck( userName, deck, index );
         }
 
-        // Do contrário
-        else {
+        // Do contrário, para caso usuário especificado seja igual ao autenticado
+        else if( userName == request.authUser ) {
+          // Captura id da sessão
+          let sessionId = await m.session.touch( request, response );
+
           // Remove dos baralhos da sessão o baralho de nome original
-          await m.session.removeDeck( sessionId, formerName );
+          await m.session.removeJsonDeck( sessionId, formerName );
 
           // Adiciona baralho renomeado aos baralhos da sessão
-          await m.session.addDeck( sessionId, deck, index );
+          await m.session.addJsonDeck( sessionId, deck, index );
         }
 
-        // Indica que não há um conteúdo esperado para a resposta
-        return { status: 204 };
-      }
-      // Para caso se deseje alterar o idioma do site
-      case 'change-language': {
-        // Identificadores
-        let { language } = request.body;
-
-        // Caso um idioma não tenha sido passado ou não seja suportado, indica que requisição é inválida
-        if( !m.language.available.includes( language ) ) return { status: 400 };
-
-        // Captura Id da sessão
-        let sessionId = await m.session.touch( request, response, userName );
-
-        // Altera idioma da sessão atual
-        await m.session.set( sessionId, { 'language': language } );
-
-        // Indica que o requisitante alterou o idioma para o passado
-        await m.session.addAction( sessionId, `changed-lang-to-${ language }` );
-
-        // Caso exista um usuário, altera idioma do usuário
-        if( userName ) await m.user.set( userName, { 'language': language } );
+        // Do contrário, aponta que ação não é praticável
+        else return { status: 422 };
 
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };

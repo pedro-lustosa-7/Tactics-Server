@@ -9,7 +9,7 @@ export const app = {};
 /// Propriedades iniciais
 defineProperties: {
   // Carrega variáveis de ambiente
-  m.dotenv.config();
+  m.dotenv.config( { path: '/etc/tactics-server/.env' } );
 
   // Lança erro caso variável de ambiente do Node não tenha sido definida
   m.assert( process.env[ 'NODE_ENV' ] );
@@ -29,8 +29,7 @@ defineProperties: {
   // Inicia servidores
   app.init = async function () {
     // Identificadores
-    var { servers } = app,
-        serverName = app.names.canonical;
+    var { servers } = app;
 
     // Registra dados de validação de acesso
     await m.auth.parseFile();
@@ -53,7 +52,7 @@ defineProperties: {
       server.addListener( 'request', servers.proccessRequest );
 
       // Escuta conexões
-      server.listen( app.ports.https, serverName );
+      server.listen( app.ports.https );
     }
 
     // Inicia servidor de redirecionamento
@@ -62,7 +61,7 @@ defineProperties: {
       let server = servers.http = m.http.createServer( servers.redirectToHttps );
 
       // Escuta conexões
-      server.listen( app.ports.http, serverName );
+      server.listen( app.ports.http );
     }
   }
 
@@ -117,8 +116,14 @@ defineProperties: {
       // Adiciona evento para coleta do corpo da requisição
       request.addListener( 'data', dataChunk => requestBodyChunks.push( dataChunk ) );
 
+      // Define cabeçalho 'Connection'
+      response.setHeader( 'Connection', 'keep-alive' );
+
+      // Define cabeçalho 'Keep-Alive'
+      response.setHeader( 'Keep-Alive', 'timeout=3, max=100' );
+
       // Verifica autenticação de acesso, e captura nome do usuário autenticado
-      let userName = request.authUser = await m.auth.check( request, response, searchParams );
+      let authUser = request.authUser = await m.auth.check( request, response, searchParams );
 
       // Não continua processamento se requisição estiver encerrada
       if( response.writableEnded ) return;
@@ -151,6 +156,9 @@ defineProperties: {
         // Encerra resposta
         return response.end();
       }
+
+      // Caso corpo da requisição especifique o usuário global, ajusta-o para nenhum
+      if( request.body.user && request.body.user == m.user.gobalName ) request.body.user = false;
 
       // Captura informações para montagem da resposta
       let { status, path: responsePath = '', content, contentType } = await m.router.route( request, response, requestPath );
@@ -239,14 +247,14 @@ defineProperties: {
         // Para caso arquivo requisitado exista na armazenagem e seja um documento de HTML
         if( storedFile.contentType == 'text/html' ) {
           // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
-          if( userName ) await m.user.touch( userName, request );
+          if( authUser ) await m.user.touch( request );
 
-          // Cria sessão do usuário alvo, ou, caso já exista, atualiza sua data de acesso
-          let sessionId = await m.session.touch( request, response, userName );
+          // Cria sessão do usuário requisitante, ou, caso já exista, atualiza sua data de acesso
+          let sessionId = await m.session.touch( request, response );
 
           // Formata arquivo
           fileContent = Buffer.from( await m.html.format( fileContent, {
-            userName: userName || '',
+            authUser: authUser || '',
             sessionId: sessionId,
             url: requestStringURL,
             referrer: request.headers.referer

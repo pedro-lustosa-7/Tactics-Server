@@ -24,6 +24,9 @@ import './config/vendors/utils/to-utc-date.mjs';
 import './config/vendors/utils/append-header.mjs';
 import './config/vendors/utils/format-from.mjs';
 
+/// De misturas
+export { jsonFileManager } from './config/mixins/json-file-manager.mjs';
+
 /// Do servidor
 export { app } from './config/app.mjs';
 export { uri } from './config/uri.mjs';
