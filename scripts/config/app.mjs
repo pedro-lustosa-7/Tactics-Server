@@ -108,9 +108,7 @@ defineProperties: {
 
     async function * executeResponse() {
       // Identificadores
-      var requestStringURL = `https://${ request.headers.host }${ request.url }`,
-          requestURL = new m.url.URL( requestStringURL ),
-          { pathname: requestPath, search: queryString, searchParams } = requestURL,
+      var requestStringURL = `https://${ app.names.canonical }${ request.url }`,
           requestBodyChunks = [];
 
       // Adiciona evento para coleta do corpo da requisição
@@ -121,6 +119,22 @@ defineProperties: {
 
       // Define cabeçalho 'Keep-Alive'
       response.setHeader( 'Keep-Alive', 'timeout=3, max=100' );
+
+      // Tenta formatar URL
+      try {
+        // Captura dos dados da URL
+        var requestURL = new m.url.URL( requestStringURL ),
+            { pathname: requestPath, search: queryString, searchParams } = requestURL;
+      }
+
+      // Para caso URL não tenha sido formatada com sucesso
+      catch( error ) {
+        // Define 'status' da resposta como 400
+        response.statusCode = 400;
+
+        // Encerra resposta
+        return response.end();
+      }
 
       // Verifica autenticação de acesso, e captura nome do usuário autenticado
       let authUser = request.authUser = await m.auth.check( request, response, searchParams );
@@ -148,6 +162,7 @@ defineProperties: {
           return response.end();
         }
       }
+
       // Para caso tenha ocorrido um erro durante o tratamento do corpo da requisição
       catch( error ) {
         // Define 'status' da resposta como 400
@@ -291,8 +306,23 @@ defineProperties: {
     }
 
     // Identificadores
-    var requestURL = new m.url.URL( `http://${ request.headers.host }${ request.url }` ),
-        requestPort = requestURL.port;
+    var requestStringURL = `http://${ app.names.canonical }${ request.url }`;
+
+    // Tenta formatar URL
+    try {
+      // Captura dos dados da URL
+      var requestURL = new m.url.URL( requestStringURL ),
+          requestPort = requestURL.port;
+    }
+
+    // Para caso URL não tenha sido formatada com sucesso
+    catch( error ) {
+      // Define 'status' da resposta como 400
+      response.statusCode = 400;
+
+      // Encerra resposta
+      return response.end();
+    }
 
     // Ajusta porto da requisição, quando existente
     requestPort &&= ':' + app.ports.https;
@@ -302,7 +332,7 @@ defineProperties: {
       Location: `https://${ requestURL.hostname }${ requestPort }${ requestURL.pathname }${ requestURL.search }`
     } );
 
-    // Finaliza resposta
+    // Encerra resposta
     response.end();
   }
 }
