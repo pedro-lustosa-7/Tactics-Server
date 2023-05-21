@@ -63,6 +63,9 @@ defineProperties: {
       // Escuta conexões
       server.listen( app.ports.http );
     }
+
+    // Inicia configurações de sockets
+    m.socket.init();
   }
 
   // Atribuição de propriedades de 'names'

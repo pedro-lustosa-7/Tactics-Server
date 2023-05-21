@@ -17,6 +17,7 @@ export * as mime from 'es-mime-types';
 export { default as bcrypt } from "bcrypt";
 export { JSDOM as jsDom } from "jsdom";
 export { UAParser } from "ua-parser-js";
+export { Server as SocketServer } from "socket.io";
 
 /// De utilitários internos
 import './config/vendors/utils/set-properties.mjs';
@@ -37,3 +38,4 @@ export { user } from './config/user.mjs';
 export { session } from './config/session.mjs';
 export { language } from './config/language.mjs';
 export { html } from './config/html.mjs';
+export { socket } from './config/socket.mjs';

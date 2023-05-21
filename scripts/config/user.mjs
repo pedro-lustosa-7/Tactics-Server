@@ -56,6 +56,7 @@ defineProperties: {
         userFile = usersDir + `/${ userName }.json`,
         userData = {
           name: userName,
+          ranking: 0,
           photo: m.uri.defaultUserPhoto,
           language: m.language.setDefault( request ),
           decks: m.storage.starterDecks
