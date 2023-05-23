@@ -6,3 +6,6 @@
 
 # Diretório com senhas de autorização
 /misc/auth
+
+# Arquivo com relação de todos os pacotes usados
+package-lock.json

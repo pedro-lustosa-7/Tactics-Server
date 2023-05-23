@@ -18,6 +18,7 @@ export { default as bcrypt } from "bcrypt";
 export { JSDOM as jsDom } from "jsdom";
 export { UAParser } from "ua-parser-js";
 export { Server as SocketServer } from "socket.io";
+export { Glicko2 } from "glicko2";
 
 /// De utilitários internos
 import './config/vendors/utils/set-properties.mjs';
@@ -39,3 +40,4 @@ export { session } from './config/session.mjs';
 export { language } from './config/language.mjs';
 export { html } from './config/html.mjs';
 export { socket } from './config/socket.mjs';
+export { ranking } from './config/ranking.mjs';

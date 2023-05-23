@@ -56,10 +56,14 @@ defineProperties: {
         userFile = usersDir + `/${ userName }.json`,
         userData = {
           name: userName,
-          ranking: 0,
           photo: m.uri.defaultUserPhoto,
+          created: ( new Date() ).toISOString(),
           language: m.language.setDefault( request ),
-          decks: m.storage.starterDecks
+          ranking: Object.fromEntries( [ 'rating', 'rd', 'vol' ].map( key => [ key, m.ranking.defaultSettings[ key ] ] ) ),
+          decks: m.storage.starterDecks,
+          matches: {
+            total: 0, wins: 0, draws: 0, losses: 0, unfinished: 0
+          }
         };
 
     // Cria arquivo do usuário
