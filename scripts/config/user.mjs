@@ -11,6 +11,11 @@ defineProperties: {
   // Nome de usuário a apontar usuários não autenticados
   user.gobalName = 'guest';
 
+  // Estatísticas de usuários relativas a partidas
+  user.matchStats = {
+    total: 0, wins: 0, draws: 0, losses: 0, unfinished: 0
+  };
+
   // Atualiza data de acesso do arquivo do usuário passado, ou o cria caso ele não exista
   user.touch = async function ( request, userName = request.authUser ) {
     // Validação
@@ -61,9 +66,7 @@ defineProperties: {
           language: m.language.setDefault( request ),
           ranking: Object.fromEntries( [ 'rating', 'rd', 'vol' ].map( key => [ key, m.ranking.defaultSettings[ key ] ] ) ),
           decks: m.storage.starterDecks,
-          matches: {
-            total: 0, wins: 0, draws: 0, losses: 0, unfinished: 0
-          }
+          matches: this.matchStats
         };
 
     // Cria arquivo do usuário

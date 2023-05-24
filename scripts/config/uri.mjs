@@ -23,6 +23,9 @@ defineProperties: {
   // Diretório de baralhos
   uri.decksDir = `${ uri.serverRoot }/data/decks`;
 
+  // Diretório de partidas
+  uri.matchesDir = `${ uri.serverRoot }/data/matches`;
+
   // Diretório de sessões
   uri.sessionsDir = '/tmp/tactics-sessions';
 

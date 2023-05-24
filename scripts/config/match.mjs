@@ -1,0 +1,45 @@
+// Módulos
+import * as m from '../modules.mjs';
+
+// Identificadores
+
+/// Base do módulo
+export const match = {};
+
+/// Propriedades iniciais
+defineProperties: {
+  // Gera nova partida
+  match.create = async function ( playersData ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( Array.isArray( playersData ) && playersData.length == 2 );
+      m.assert( playersData.every( playerData => playerData.constructor == Object ) );
+      m.assert( playersData.every( playerData => [ 'name', 'ranking' ].every( key => playerData[ key ] ) ) );
+    }
+
+    // Identificadores
+    var matchName = 'match-' + ( ( await this.count() ) + 1 ),
+        { matchesDir } = m.uri,
+        matchFile = matchesDir + `/${ matchName }.json`,
+        matchData = {
+          name: matchName,
+          created: ( new Date() ).toISOString(),
+          players: playersData.map( playerData => Object.fromEntries( [ 'name', 'ranking' ].map( key => [ key, playerData[ key ] ] ) ) )
+        };
+
+    // Cria arquivo da partida
+    await m.fileSystem.writeFile( matchFile, JSON.stringify( matchData ) );
+
+    // Retorna nome da partida
+    return matchName;
+  }
+
+  // Retorna quantidade de partidas registradas
+  match.count = async function () {
+    // Retorno da quantidade de partidas
+    return ( await m.fileSystem.readdir( m.uri.matchesDir ) ).length;
+  }
+
+  // Adiciona mistura para gerenciamento de arquivos
+  Object.assign( match, m.jsonFileManager.call( match, m.uri.matchesDir ) );
+}

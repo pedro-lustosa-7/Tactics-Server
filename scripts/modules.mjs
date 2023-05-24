@@ -41,3 +41,4 @@ export { language } from './config/language.mjs';
 export { html } from './config/html.mjs';
 export { socket } from './config/socket.mjs';
 export { ranking } from './config/ranking.mjs';
+export { match } from './config/match.mjs';
