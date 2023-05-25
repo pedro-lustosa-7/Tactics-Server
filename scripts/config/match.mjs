@@ -8,6 +8,19 @@ export const match = {};
 
 /// Propriedades iniciais
 defineProperties: {
+  // Contador de partidas
+  match.count = 0;
+
+  // Inicia configurações para gerenciar partidas
+  match.init = async function () {
+    // Identificadores
+    var { matchesDir } = m.uri,
+        matchFiles = await m.fileSystem.readdir( matchesDir );
+
+    // Define valor do contador de partidas como igual ao maior valor no nome de partidas, ou a zero, caso não haja partidas no diretório
+    this.count = matchFiles.map( file => Number( file.replace( /\D/g, '' ) ) ).sort( ( a, b ) => b - a )[ 0 ] || 0;
+  }
+
   // Gera nova partida
   match.create = async function ( playersData ) {
     // Validação
@@ -18,7 +31,7 @@ defineProperties: {
     }
 
     // Identificadores
-    var matchName = 'match-' + ( ( await this.count() ) + 1 ),
+    var matchName = `match-${ ++this.count }`,
         { matchesDir } = m.uri,
         matchFile = matchesDir + `/${ matchName }.json`,
         matchData = {
@@ -32,12 +45,6 @@ defineProperties: {
 
     // Retorna nome da partida
     return matchName;
-  }
-
-  // Retorna quantidade de partidas registradas
-  match.count = async function () {
-    // Retorno da quantidade de partidas
-    return ( await m.fileSystem.readdir( m.uri.matchesDir ) ).length;
   }
 
   // Adiciona mistura para gerenciamento de arquivos

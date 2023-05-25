@@ -184,6 +184,20 @@ defineProperties: {
         // Retorna dados do usuário
         return { status: 200, content: JSON.stringify( userData ), contentType: 'application/json' };
       }
+      // Para caso se deseje atualizar dados de um usuário
+      case 'update-user': {
+        // Identificadores
+        let { user: userName = request.authUser, dataObject } = request.body;
+
+        // Caso não tenha sido especificado um usuário, aponta que ação não é praticável
+        if( !userName ) return { status: 422 };
+
+        // Atualiza dados do usuário especificado
+        await m.user.setOnJson( userName, dataObject );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
       // Para caso se deseje alterar o idioma do site
       case 'change-language': {
         // Identificadores

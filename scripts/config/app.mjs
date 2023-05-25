@@ -37,6 +37,9 @@ defineProperties: {
     // Inicia armazenamento de informações sobre arquivos do servidor
     await m.storage.init();
 
+    // Inicia configurações para gerenciar partidas
+    await m.match.init();
+
     // Inicia configurações para gerenciar sessões
     await m.session.init();
 

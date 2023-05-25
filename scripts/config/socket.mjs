@@ -187,7 +187,8 @@ defineProperties: {
     }
 
     // Identificadores
-    var playersData = [];
+    var playersData = [],
+        usersData = [];
 
     // Itera por sockets
     for( let socket of sockets ) {
@@ -201,10 +202,16 @@ defineProperties: {
     // Gera partida, e captura seu nome
     let matchName = await m.match.create( playersData );
 
-    // Adiciona sockets a uma sala cujo nome é igual ao nome da partida
-    for( let socket of sockets ) socket.join( matchName );
+    // Reitera por sockets
+    for( let socket of sockets ) {
+      // Adiciona socket alvo a uma sala cujo nome é igual ao nome da partida
+      socket.join( matchName );
 
-    // Emite evento de que partida foi criada
-    game.namespace.to( matchName ).emit( 'match-created', matchName );
+      // Captura dados do usuário relativo ao socket
+      usersData.push( await m.user.getFromJson( socket.data.user.name ) );
+    }
+
+    // Emite evento sobre criação da partida
+    game.namespace.to( matchName ).emit( 'match-created', matchName, usersData );
   }
 }

@@ -46,10 +46,9 @@ defineProperties: {
       m.assert( userName && typeof userName == 'string' );
       m.assert( userRanking.constructor == Object );
       m.assert( [ 'rating', 'rd', 'vol' ].every( key => typeof userRanking[ key ] == 'number' && userRanking[ key ] >= 0 ) );
-      m.assert( !( userName in this.players ) );
     }
 
-    // Cria jogador alvo
-    this.players[ userName ] = this.glicko.makePlayer( userRanking.rating, userRanking.rd, userRanking.vol );
+    // Cria jogador alvo, caso ele ainda não exista
+    this.players[ userName ] ??= this.glicko.makePlayer( userRanking.rating, userRanking.rd, userRanking.vol );
   }
 }
