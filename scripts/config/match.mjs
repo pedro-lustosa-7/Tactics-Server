@@ -37,7 +37,11 @@ defineProperties: {
         matchData = {
           name: matchName,
           created: ( new Date() ).toISOString(),
-          players: playersData.map( playerData => Object.fromEntries( [ 'name', 'ranking' ].map( key => [ key, playerData[ key ] ] ) ) )
+          players: playersData.map( playerData => Object.fromEntries( [ 'name', 'ranking' ].map( key => [ key, playerData[ key ] ] ) ) ),
+          stats: {
+            isFinished: false,
+            winner: ''
+          }
         };
 
     // Cria arquivo da partida

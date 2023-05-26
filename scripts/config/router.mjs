@@ -157,6 +157,35 @@ defineProperties: {
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
       }
+      // Para caso se deseje alterar o idioma do site
+      case 'change-language': {
+        // Identificadores
+        let { user: userName = request.authUser, language } = request.body;
+
+        // Caso um idioma não tenha sido passado ou não seja suportado, indica que requisição é inválida
+        if( !m.language.available.includes( language ) ) return { status: 400 };
+
+        // Caso haja um usuário logado e tenha sido especificado um usuário global, aponta que ação não é praticável
+        if( request.authUser && !userName ) return { status: 422 };
+
+        // Para caso usuário especificado seja igual ao autenticado
+        if( userName == request.authUser ) {
+          // Captura Id da sessão
+          let sessionId = await m.session.touch( request, response );
+
+          // Altera idioma da sessão atual
+          await m.session.setOnJson( sessionId, { 'language': language } );
+
+          // Indica que o requisitante alterou o idioma para o passado
+          await m.session.addAction( sessionId, `changed-language-to-${ language }` );
+        }
+
+        // Caso exista um usuário especificado, altera seu idioma
+        if( userName ) await m.user.setOnJson( userName, { 'language': language } );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
       // Para caso se deseje carregar os dados de um usuário
       case 'load-user-data': {
         // Identificadores
@@ -194,35 +223,6 @@ defineProperties: {
 
         // Atualiza dados do usuário especificado
         await m.user.setOnJson( userName, dataObject );
-
-        // Indica que não há um conteúdo esperado para a resposta
-        return { status: 204 };
-      }
-      // Para caso se deseje alterar o idioma do site
-      case 'change-language': {
-        // Identificadores
-        let { user: userName = request.authUser, language } = request.body;
-
-        // Caso um idioma não tenha sido passado ou não seja suportado, indica que requisição é inválida
-        if( !m.language.available.includes( language ) ) return { status: 400 };
-
-        // Caso haja um usuário logado e tenha sido especificado um usuário global, aponta que ação não é praticável
-        if( request.authUser && !userName ) return { status: 422 };
-
-        // Para caso usuário especificado seja igual ao autenticado
-        if( userName == request.authUser ) {
-          // Captura Id da sessão
-          let sessionId = await m.session.touch( request, response );
-
-          // Altera idioma da sessão atual
-          await m.session.setOnJson( sessionId, { 'language': language } );
-
-          // Indica que o requisitante alterou o idioma para o passado
-          await m.session.addAction( sessionId, `changed-language-to-${ language }` );
-        }
-
-        // Caso exista um usuário especificado, altera seu idioma
-        if( userName ) await m.user.setOnJson( userName, { 'language': language } );
 
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
@@ -302,6 +302,17 @@ defineProperties: {
 
         // Do contrário, aponta que ação não é praticável
         else return { status: 422 };
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
+      // Para caso se deseje atualizar dados de uma partida
+      case 'update-match': {
+        // Identificadores
+        let { match: matchName, dataObject } = request.body;
+
+        // Atualiza dados da partida especificada
+        await m.match.setOnJson( matchName, dataObject );
 
         // Indica que não há um conteúdo esperado para a resposta
         return { status: 204 };
