@@ -34,13 +34,19 @@ defineProperties: {
 
       // Adiciona evento para lógica de espera por partida
       gameSocket.addListener( 'enter-matchmaking', socket.game.enterMatchmaking );
+
+      // Adiciona evento para propagar uma ação para o outro jogador de uma partida
+      gameSocket.addListener( 'propagate-action', socket.game.propagateAction );
     }
   }
 
   // Acionado via evento para vincular a um socket dados diversos
-  socket.setData = function ( dataObject = {} ) {
+  socket.setData = function ( dataObject = {}, callback ) {
     // Vinculação de dados
-    return Object.oSetProperties( this.data, dataObject );
+    Object.oSetProperties( this.data, dataObject );
+
+    // Indicação de que dados foram vinculados com sucesso
+    callback( true );
   }
 
   // Atribuição de propriedades de 'game'
@@ -213,5 +219,17 @@ defineProperties: {
 
     // Emite evento sobre criação da partida
     game.namespace.to( matchName ).emit( 'match-created', matchName, usersData );
+  }
+
+  /// Propaga uma ação para outros usuários em uma partida
+  game.propagateAction = function ( matchName, actionObject ) {
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( this.rooms.has( matchName ) );
+      m.assert( actionObject.constructor == Object );
+    }
+
+    // Emite evento para acionamento da ação por outros sockets na mesma sala de partidas
+    this.to( matchName ).emit( 'commit-action', actionObject );
   }
 }

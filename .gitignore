@@ -7,5 +7,10 @@
 # Diretório com senhas de autorização
 /misc/auth
 
+# Dados diversos
+/data/users
+/data/matches
+/data/match-logs
+
 # Arquivo com relação de todos os pacotes usados
 package-lock.json
