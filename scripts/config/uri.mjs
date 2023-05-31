@@ -26,6 +26,9 @@ defineProperties: {
   // Diretório de partidas
   uri.matchesDir = `${ uri.serverRoot }/data/matches`;
 
+  // Diretório de registro de partidas
+  uri.matchLogsDir = `${ uri.serverRoot }/data/match-logs`;
+
   // Diretório de sessões
   uri.sessionsDir = '/tmp/tactics-sessions';
 

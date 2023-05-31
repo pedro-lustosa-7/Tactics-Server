@@ -37,6 +37,12 @@ defineProperties: {
 
       // Adiciona evento para propagar uma ação para o outro jogador de uma partida
       gameSocket.addListener( 'propagate-action', socket.game.propagateAction );
+
+      // Adiciona evento para controlar avanço do fluxo de uma partida
+      gameSocket.addListener( 'control-flow-progress', socket.game.controlFlowProgress );
+
+      // Adiciona evento para atualizar posição no fluxo dos sockets em uma partida
+      gameSocket.addListener( 'update-flow', socket.game.updateFlow );
     }
   }
 
@@ -222,14 +228,57 @@ defineProperties: {
   }
 
   /// Propaga uma ação para outros usuários em uma partida
-  game.propagateAction = function ( matchName, actionObject ) {
+  game.propagateAction = function ( config = {} ) {
+    // Identificadores
+    var { matchName, flowChain, actionObject } = config;
+
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( this.rooms.has( matchName ) );
+      m.assert( flowChain && typeof flowChain == 'string' );
       m.assert( actionObject.constructor == Object );
     }
 
+    // Registra ação
+    m.match.logs.addAction( matchName, flowChain, actionObject );
+
     // Emite evento para acionamento da ação por outros sockets na mesma sala de partidas
-    this.to( matchName ).emit( 'commit-action', actionObject );
+    this.to( matchName ).emit( 'commit-action', { flowChain: flowChain, actionObject: actionObject } );
+  }
+
+  /// Propaga avanços ou suspensões do fluxo
+  game.controlFlowProgress = function ( config = {} ) {
+    // Identificadores
+    var { matchName, flowChain, method } = config;
+
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( this.rooms.has( matchName ) );
+      m.assert( [ flowChain, method ].every( value => value && typeof value == 'string' ) );
+    }
+
+    // Emite evento para avanço ou suspensão do fluxo por outros sockets na mesma sala de partidas
+    this.to( matchName ).emit( 'control-flow-progress', { flowChain: flowChain, method: method } );
+  }
+
+  /// Atualiza posição no fluxo dos sockets em uma partida
+  game.updateFlow = async function ( config = {} ) {
+    // Identificadores
+    var { matchName, flowChain } = config;
+
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( this.rooms.has( matchName ) );
+      m.assert( flowChain && typeof flowChain == 'string' );
+    }
+
+    // Identificadores
+    var socketsInRoom = await game.namespace.to( matchName ).fetchSockets();
+
+    // Atualiza posição no fluxo do socket alvo
+    this.data.flowChain = flowChain;
+
+    // Caso todos os sockets estejam na mesma posição do fluxo, emite evento para destravar o fluxo
+    if( socketsInRoom.every( socket => socket.data.flowChain == flowChain ) ) game.namespace.to( matchName ).emit( 'resume-flow' );
   }
 }
