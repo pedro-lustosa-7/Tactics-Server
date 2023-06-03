@@ -242,8 +242,8 @@ defineProperties: {
     // Registra ação
     m.match.logs.addAction( matchName, flowChain, actionObject );
 
-    // Emite evento para acionamento da ação por outros sockets na mesma sala de partidas
-    this.to( matchName ).emit( 'commit-action', { flowChain: flowChain, actionObject: actionObject } );
+    // Emite evento para execução da ação por outros sockets na mesma sala de partidas
+    this.to( matchName ).emit( 'execute-action', { flowChain: flowChain, actionObject: actionObject } );
   }
 
   /// Propaga avanços ou suspensões do fluxo
