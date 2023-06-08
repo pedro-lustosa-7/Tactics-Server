@@ -43,6 +43,9 @@ defineProperties: {
 
       // Adiciona evento para atualizar posição no fluxo dos sockets em uma partida
       gameSocket.addListener( 'update-flow', socket.game.updateFlow );
+
+      // Adiciona evento para propagar progressão de um ataque livre
+      gameSocket.addListener( 'progress-free-attack', socket.game.progressFreeAttack );
     }
   }
 
@@ -280,5 +283,20 @@ defineProperties: {
 
     // Caso todos os sockets estejam na mesma posição do fluxo, emite evento para destravar o fluxo
     if( socketsInRoom.every( socket => socket.data.flowChain == flowChain ) ) game.namespace.to( matchName ).emit( 'resume-flow' );
+  }
+
+  /// Propaga progressão de um ataque livre
+  game.progressFreeAttack = function ( config = {} ) {
+    // Identificadores
+    var { matchName, argumentsArray = [] } = config;
+
+    // Validação
+    if( m.app.isInDevelopment ) {
+      m.assert( this.rooms.has( matchName ) );
+      m.assert( Array.isArray( argumentsArray ) );
+    }
+
+    // Emite evento para progressão do ataque livre
+    this.to( matchName ).emit( 'progress-free-attack', { argumentsArray: argumentsArray } );
   }
 }
