@@ -44,8 +44,9 @@ defineProperties: {
       // Adiciona evento para atualizar posição no fluxo dos sockets em uma partida
       gameSocket.addListener( 'update-flow', socket.game.updateFlow );
 
-      // Adiciona evento para propagar progressão de um ataque livre
-      gameSocket.addListener( 'progress-free-attack', socket.game.progressFreeAttack );
+      // Adiciona eventos para progressão de paradas em uma partida
+      for( let eventName of [ 'progress-attack', 'progress-combat-break', 'progress-free-attack-break', 'progress-fate-break' ] )
+        gameSocket.addListener( eventName, config => socket.game.progressBreak.call( gameSocket, eventName, config ) );
     }
   }
 
@@ -285,18 +286,19 @@ defineProperties: {
     if( socketsInRoom.every( socket => socket.data.flowChain == flowChain ) ) game.namespace.to( matchName ).emit( 'resume-flow' );
   }
 
-  /// Propaga progressão de um ataque livre
-  game.progressFreeAttack = function ( config = {} ) {
+  /// Propaga progressão de uma parada da partida
+  game.progressBreak = function ( eventName, config = {} ) {
     // Identificadores
-    var { matchName, argumentsArray = [] } = config;
+    var { matchName, flowChain, data = {} } = config;
 
     // Validação
     if( m.app.isInDevelopment ) {
+      m.assert( [ 'progress-attack', 'progress-combat-break', 'progress-free-attack-break', 'progress-fate-break' ].includes( eventName ) );
       m.assert( this.rooms.has( matchName ) );
-      m.assert( Array.isArray( argumentsArray ) );
+      m.assert( flowChain && typeof flowChain == 'string' );
     }
 
-    // Emite evento para progressão do ataque livre
-    this.to( matchName ).emit( 'progress-free-attack', { argumentsArray: argumentsArray } );
+    // Emite evento para progressão da parada pertinente
+    this.to( matchName ).emit( eventName, { flowChain: flowChain, data: data } );
   }
 }
