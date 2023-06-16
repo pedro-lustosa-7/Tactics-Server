@@ -29,6 +29,18 @@ defineProperties: {
 
     /// Configura socket que se conectar a namespace do jogo
     function configGameSocket( gameSocket ) {
+      // Identificadores
+      var synchronizeSocketsEvents = [
+            'progress-flow', 'progress-combat-break-overtime'
+          ],
+          progressMatchEvents = [
+            'control-flow-progress', 'progress-action', 'cancel-action', 'progress-combat-break-body', 'cancel-combat-break', 'progress-free-attack-break',
+            'progress-fate-break'
+          ];
+
+      // Cria objeto para registro de dados de partidas pelo socket
+      gameSocket.data.matches = {};
+
       // Adiciona evento para vincular a socket dados diversos
       gameSocket.addListener( 'set-data', socket.setData );
 
@@ -38,15 +50,13 @@ defineProperties: {
       // Adiciona evento para propagar uma ação para o outro jogador de uma partida
       gameSocket.addListener( 'propagate-action', socket.game.propagateAction );
 
-      // Adiciona evento para controlar avanço do fluxo de uma partida
-      gameSocket.addListener( 'control-flow-progress', socket.game.controlFlowProgress );
+      // Adiciona eventos para sincronização de sockets em uma partida
+      for( let eventName of synchronizeSocketsEvents )
+        gameSocket.addListener( eventName, config => socket.game.synchronizeSockets.call( gameSocket, eventName, config ) );
 
-      // Adiciona evento para atualizar posição no fluxo dos sockets em uma partida
-      gameSocket.addListener( 'update-flow', socket.game.updateFlow );
-
-      // Adiciona eventos para progressão de paradas em uma partida
-      for( let eventName of [ 'progress-attack', 'progress-combat-break', 'progress-free-attack-break', 'progress-fate-break' ] )
-        gameSocket.addListener( eventName, config => socket.game.progressBreak.call( gameSocket, eventName, config ) );
+      // Adiciona eventos diversos para progressão da partida
+      for( let eventName of progressMatchEvents )
+        gameSocket.addListener( eventName, config => socket.game.progressMatch.call( gameSocket, eventName, config ) );
     }
   }
 
@@ -223,6 +233,9 @@ defineProperties: {
       // Adiciona socket alvo a uma sala cujo nome é igual ao nome da partida
       socket.join( matchName );
 
+      // Adiciona a socket propriedade com o nome da partida
+      socket.data.matches[ matchName ] = {};
+
       // Captura dados do usuário relativo ao socket
       usersData.push( await m.user.getFromJson( socket.data.user.name ) );
     }
@@ -250,55 +263,52 @@ defineProperties: {
     this.to( matchName ).emit( 'execute-action', { flowChain: flowChain, actionObject: actionObject } );
   }
 
-  /// Propaga avanços ou suspensões do fluxo
-  game.controlFlowProgress = function ( config = {} ) {
-    // Identificadores
-    var { matchName, flowChain, method } = config;
+  /// Sincroniza sockets em uma partida
+  game.synchronizeSockets = async function ( eventName, config = {} ) {
+    // Identificadores pré-validação
+    var { matchName, data = {} } = config;
 
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( this.rooms.has( matchName ) );
-      m.assert( [ flowChain, method ].every( value => value && typeof value == 'string' ) );
+      m.assert( eventName && typeof eventName == 'string' );
     }
 
-    // Emite evento para avanço ou suspensão do fluxo por outros sockets na mesma sala de partidas
-    this.to( matchName ).emit( 'control-flow-progress', { flowChain: flowChain, method: method } );
+    // Identificadores pós-validação
+    var socketsInRoom = await game.namespace.to( matchName ).fetchSockets(),
+        temporaryData = game[ matchName ] ??= {};
+
+    // Indica que socket atual está atualizado
+    this.data.matches[ matchName ].isUpdated = true;
+
+    // Salva dados passados em objeto temporário relativo a esta partida
+    Object.assign( temporaryData, data );
+
+    // Caso algum socket na partida ainda não esteja atualizado, encerra função
+    if( socketsInRoom.some( socket => !socket.data.matches[ matchName ].isUpdated ) ) return;
+
+    // Desatualiza todos os sockets na partida
+    for( let socket of socketsInRoom ) socket.data.matches[ matchName ].isUpdated = false;
+
+    // Emite evento para indicar sincronização dos sockets
+    game.namespace.to( matchName ).emit( eventName, { data: temporaryData } );
+
+    // Remove propriedade temporária para armazenamento de dados
+    delete game[ matchName ];
   }
 
-  /// Atualiza posição no fluxo dos sockets em uma partida
-  game.updateFlow = async function ( config = {} ) {
+  /// Propaga progressão da partida
+  game.progressMatch = function ( eventName, config = {} ) {
     // Identificadores
-    var { matchName, flowChain } = config;
+    var { matchName, data = {} } = config;
 
     // Validação
     if( m.app.isInDevelopment ) {
       m.assert( this.rooms.has( matchName ) );
-      m.assert( flowChain && typeof flowChain == 'string' );
+      m.assert( eventName && typeof eventName == 'string' );
     }
 
-    // Identificadores
-    var socketsInRoom = await game.namespace.to( matchName ).fetchSockets();
-
-    // Atualiza posição no fluxo do socket alvo
-    this.data.flowChain = flowChain;
-
-    // Caso todos os sockets estejam na mesma posição do fluxo, emite evento para destravar o fluxo
-    if( socketsInRoom.every( socket => socket.data.flowChain == flowChain ) ) game.namespace.to( matchName ).emit( 'resume-flow' );
-  }
-
-  /// Propaga progressão de uma parada da partida
-  game.progressBreak = function ( eventName, config = {} ) {
-    // Identificadores
-    var { matchName, flowChain, data = {} } = config;
-
-    // Validação
-    if( m.app.isInDevelopment ) {
-      m.assert( [ 'progress-attack', 'progress-combat-break', 'progress-free-attack-break', 'progress-fate-break' ].includes( eventName ) );
-      m.assert( this.rooms.has( matchName ) );
-      m.assert( flowChain && typeof flowChain == 'string' );
-    }
-
-    // Emite evento para progressão da parada pertinente
-    this.to( matchName ).emit( eventName, { flowChain: flowChain, data: data } );
+    // Emite evento pertinente para progressão da partida
+    this.to( matchName ).emit( eventName, { data: data } );
   }
 }
