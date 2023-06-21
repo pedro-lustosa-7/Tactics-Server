@@ -7,6 +7,9 @@
 # Diretório com senhas de autorização
 /misc/auth
 
+# Arquivo para registro de atividades do servidor
+/misc/pm2-log.txt
+
 # Dados diversos
 /data/users
 /data/matches

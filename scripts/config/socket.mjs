@@ -22,6 +22,13 @@ defineProperties: {
     // Cria namespace para o jogo
     let gameNamespace = this.game.namespace = this.server.of( '/game' );
 
+    // Notifica usuários no jogo sobre desligamento manual do servidor
+    process.addListener( 'SIGINT', () => socket.game.namespace.emit( 'shut-down', 'manual' ) );
+
+    // Notifica usuários no jogo sobre desligamento do servidor devido a um erro
+    for( let eventName of [ 'uncaughtException', 'unhandledRejection' ] )
+      process.addListener( eventName, () => socket.game.namespace.emit( 'shut-down', 'error' ) );
+
     // Configura socket que se conectar a namespace do jogo
     gameNamespace.addListener( 'connection', configGameSocket );
 
@@ -255,9 +262,6 @@ defineProperties: {
       m.assert( flowChain && typeof flowChain == 'string' );
       m.assert( actionObject.constructor == Object );
     }
-
-    // Registra ação
-    m.match.logs.addAction( matchName, flowChain, actionObject );
 
     // Emite evento para execução da ação por outros sockets na mesma sala de partidas
     this.to( matchName ).emit( 'execute-action', { flowChain: flowChain, actionObject: actionObject } );
