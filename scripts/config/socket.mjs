@@ -42,7 +42,7 @@ defineProperties: {
           ],
           progressMatchEvents = [
             'control-flow-progress', 'progress-action', 'cancel-action', 'progress-combat-break-body', 'cancel-combat-break', 'progress-free-attack-break',
-            'progress-fate-break'
+            'progress-fate-break', 'concede-match'
           ];
 
       // Cria objeto para registro de dados de partidas pelo socket
@@ -64,6 +64,12 @@ defineProperties: {
       // Adiciona eventos diversos para progressão da partida
       for( let eventName of progressMatchEvents )
         gameSocket.addListener( eventName, config => socket.game.progressMatch.call( gameSocket, eventName, config ) );
+
+      // Adiciona evento para retirar socket de uma partida
+      gameSocket.addListener( 'leave-match', socket.game.leaveMatch );
+
+      // Adiciona evento para forçar encerramento de eventuais partidas em que o socket, enquanto um jogador, tiver se desconectado
+      gameSocket.addListener( 'disconnect', socket.game.forceMatchEnd );
     }
   }
 
@@ -243,6 +249,9 @@ defineProperties: {
       // Adiciona a socket propriedade com o nome da partida
       socket.data.matches[ matchName ] = {};
 
+      // Inicia propriedade a capturar paridade atribuída ao jogador da partida
+      socket.data.matches[ matchName ].playerParity = '';
+
       // Captura dados do usuário relativo ao socket
       usersData.push( await m.user.getFromJson( socket.data.user.name ) );
     }
@@ -314,5 +323,35 @@ defineProperties: {
 
     // Emite evento pertinente para progressão da partida
     this.to( matchName ).emit( eventName, { data: data } );
+  }
+
+  /// Retira socket da partida atual
+  game.leaveMatch = function ( matchName ) {
+    // Validação
+    if( m.app.isInDevelopment ) m.assert( this.rooms.has( matchName ) );
+
+    // Retira socket alvo da sala geral de partidas
+    this.leave( 'match' );
+
+    // Retira socket alvo da sala da partida passada em particular
+    this.leave( matchName );
+
+    // Remove de socket propriedade com o nome da partida passada
+    delete this.data.matches[ matchName ];
+  }
+
+  /// Força encerramento de eventuais partidas em que o socket, enquanto um jogador, tiver se desconectado
+  game.forceMatchEnd = function ( reason ) {
+    // Itera por eventuais partidas do socket
+    for( let matchName in this.data.matches ) {
+      // Identificadores
+      let { playerParity } = this.data.matches[ matchName ];
+
+      // Caso socket tenha sido um jogador da partida alvo, emite evento para seu fim
+      if( playerParity ) game.namespace.to( matchName ).emit( 'abort-match', { data: { playerParity: playerParity } } );
+
+      // Remove de socket propriedade sobre partida alvo
+      delete this.data.matches[ matchName ];
+    }
   }
 }
