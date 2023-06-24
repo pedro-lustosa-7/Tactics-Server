@@ -145,6 +145,18 @@ defineProperties: {
 
     // Executa operação com base no nome da ação passada
     switch( actionName ) {
+      // Para caso se deseje atualizar dados de uma sessão
+      case 'update-session': {
+        // Identificadores
+        let { dataObject } = request.body,
+            sessionId = await m.session.touch( request, response );
+
+        // Atualiza dados da sessão
+        await m.session.setOnJson( sessionId, dataObject );
+
+        // Indica que não há um conteúdo esperado para a resposta
+        return { status: 204 };
+      }
       // Para caso se deseje registrar uma ação
       case 'log-action': {
         // Identificadores
@@ -206,8 +218,8 @@ defineProperties: {
           // Define foto de perfil do usuário como a padrão de novos usuários
           userData.photo = m.uri.defaultUserPhoto;
 
-          // Atribui a usuário baralhos padrão do jogo
-          userData.decks = sessionData.decks;
+          // Atribui a usuário baralhos e preferências padrão da sessão
+          for( let key of [ 'decks', 'preferences' ] ) userData[ key ] = sessionData[ key ];
         }
 
         // Retorna dados do usuário

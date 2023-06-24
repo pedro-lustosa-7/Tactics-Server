@@ -66,7 +66,13 @@ defineProperties: {
           language: m.language.setDefault( request ),
           ranking: Object.fromEntries( [ 'rating', 'rd', 'vol' ].map( key => [ key, m.ranking.defaultSettings[ key ] ] ) ),
           decks: m.storage.starterDecks,
-          matches: this.matchStats
+          matches: this.matchStats,
+          preferences: {
+            audioVolume: {
+              soundTracks: .25,
+              soundEffects: .1
+            }
+          }
         };
 
     // Cria arquivo do usuário

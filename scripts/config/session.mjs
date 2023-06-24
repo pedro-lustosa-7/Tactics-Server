@@ -145,7 +145,13 @@ defineProperties: {
             type: userAgentData.device.type ?? 'desktop'
           },
           actions: [],
-          decks: m.storage.starterDecks
+          decks: m.storage.starterDecks,
+          preferences: {
+            audioVolume: {
+              soundTracks: .25,
+              soundEffects: .1
+            }
+          }
         };
 
     // Cria arquivo da sessão
