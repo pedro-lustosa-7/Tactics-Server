@@ -11,6 +11,9 @@ defineProperties: {
   // Contador de partidas
   match.count = 0;
 
+  // Objeto para registrar dados de partidas ativas
+  match.actives = {};
+
   // Inicia configurações para gerenciar partidas
   match.init = async function () {
     // Identificadores
@@ -19,6 +22,9 @@ defineProperties: {
 
     // Define valor do contador de partidas como igual ao maior valor no nome de partidas, ou a zero, caso não haja partidas no diretório
     this.count = matchFiles.map( file => Number( file.replace( /\D/g, '' ) ) ).sort( ( a, b ) => b - a )[ 0 ] || 0;
+
+    // Monitora últimas modificações em arquivos de partidas, de modo a remover registro de partidas assumidamente concluídas
+    setInterval( match.clearMatchData.bind( match ), 1000 * 60 * 60 );
   }
 
   // Gera nova partida
@@ -47,8 +53,44 @@ defineProperties: {
     // Cria arquivo da partida
     await m.fileSystem.writeFile( matchFile, JSON.stringify( matchData ) );
 
+    // Adiciona nome da partida no objeto de registro de partidas ativas
+    this.actives[ matchName ] = {};
+
     // Retorna nome da partida
     return matchName;
+  }
+
+  // Remove dados de partidas antigas
+  match.clearMatchData = async function () {
+    // Identificadores
+    var { matchesDir } = m.uri;
+
+    // Itera por partidas do registro de partidas ativas
+    for( let matchName in this.actives ) {
+      // Identificadores
+      let matchFileStats = null;
+
+      // Tenta capturar estatísticas de arquivo sobre a partida alvo
+      try {
+        // Captura das estatísticas
+        matchFileStats = await m.fileSystem.stat( `${ matchesDir }/${ matchName }.json` );
+      }
+
+      // Para caso arquivo sobre a partida alvo não exista
+      catch( error ) {
+        // Remove objeto da partida alvo
+        delete this.actives[ matchName ];
+
+        // Avança iteração
+        continue;
+      }
+
+      // Filtra arquivos cuja data de criação ainda esteja abaixo do tempo mínimo para a limpeza do objeto de registro
+      if( Date.now() - matchFileStats.birthtimeMs < 1000 * 60 * 60 * 6 ) continue;
+
+      // Remove objeto da partida alvo
+      delete this.actives[ matchName ];
+    }
   }
 
   // Adiciona mistura para gerenciamento de arquivos

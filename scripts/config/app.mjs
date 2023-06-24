@@ -26,10 +26,13 @@ defineProperties: {
   // Identifica se ambiente é o de desenvolvimento
   app.isInDevelopment = process.env[ 'NODE_ENV' ] != 'production';
 
+  // Identifica se ambiente está sendo executado por meio do PM2
+  app.isRunByPM2 = Boolean( process.env.pm_id );
+
   // Inicia servidores
   app.init = async function () {
     // Identificadores
-    var { servers } = app;
+    var { servers } = this;
 
     // Registra dados de validação de acesso
     await m.auth.parseFile();
@@ -55,7 +58,7 @@ defineProperties: {
       server.addListener( 'request', servers.proccessRequest );
 
       // Escuta conexões
-      server.listen( app.ports.https );
+      server.listen( this.ports.https );
     }
 
     // Inicia servidor de redirecionamento
@@ -64,11 +67,21 @@ defineProperties: {
       let server = servers.http = m.http.createServer( servers.redirectToHttps );
 
       // Escuta conexões
-      server.listen( app.ports.http );
+      server.listen( this.ports.http );
     }
 
     // Inicia configurações de sockets
     m.socket.init();
+
+    // Para caso aplicativo esteja sendo executado via o PM2
+    if( this.isRunByPM2 ) {
+      // Adiciona evento para notificar usuários no jogo sobre desligamento manual do servidor
+      process.addListener( 'SIGINT', () => m.socket.game.namespace.emit( 'shut-down', 'manual' ) );
+
+      // Adiciona evento para notificar usuários no jogo sobre desligamento do servidor devido a um erro
+      for( let eventName of [ 'uncaughtException', 'unhandledRejection' ] )
+        process.addListener( eventName, () => m.socket.game.namespace.emit( 'shut-down', 'error' ) );
+    }
   }
 
   // Atribuição de propriedades de 'names'

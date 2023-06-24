@@ -32,7 +32,7 @@ defineProperties: {
     await this.filter();
 
     // Monitora validade de sessões, de modo a remover sessões expiradas ao longo do tempo
-    setInterval( this.filter.bind( this ), this.filterTime );
+    setInterval( session.filter.bind( session ), session.filterTime );
   }
 
   // Atualiza data de acesso do arquivo da sessão atual, ou, caso sessão não exista, cria-a
