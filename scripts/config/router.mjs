@@ -334,4 +334,111 @@ defineProperties: {
         return { status: 400 };
     }
   }
+
+  // Processa uma resposta a enviar conteúdo de um arquivo, e retorna conteúdo do arquivo requisitado
+  router.processPath = async function ( request, response, path ) {
+    // Captura dados armazenados do arquivo alvo
+    var storedFile = m.storage.files[ path ] ?? {};
+
+    // Define cabeçaho 'Content-Type'
+    response.setHeader( 'Content-Type', storedFile.contentType || m.mime.lookup( path ) );
+
+    // Define cabeçaho 'Last-Modified', se aplicável
+    if( storedFile.lastModified ) response.setHeader( 'Last-Modified', storedFile.lastModified );
+
+    // Caso uma propriedade de controle de cache não tenha sido registrada ou seja 'no-store', define-a como tal
+    if( !storedFile.cacheControl || storedFile.cacheControl == 'no-store' ) response.setHeader( 'Cache-Control', 'no-store' )
+
+    // Do contrário
+    else {
+      // Define cabeçalho 'Cache-Control'
+      response.setHeader( 'Cache-Control', storedFile.cacheControl );
+
+      // Define cabeçalho 'ETag'
+      response.setHeader( 'ETag', storedFile.eTag || Math.random() );
+
+      // Define cabeçalho 'Expires'
+      response.setHeader( 'Expires', storedFile.expires || '0' );
+
+      // Para caso valor da 'ETag' enviada pelo requisitante seja igual ao do gerado para o arquivo alvo
+      if( storedFile.eTag == request.headers[ 'if-none-match' ] ) {
+        // Altera código da resposta para 304
+        response.statusCode = 304;
+
+        // Encerra resposta
+        return response.end();
+      }
+    }
+
+    // Identificadores relativos ao conteúdo do arquivo da resposta
+    let isEncoded = await ( async function () {
+          // Captura cabeçalho 'accept-encoding' enviado
+          var encodingHeader = request.headers[ 'accept-encoding' ]?.trim();
+
+          // Caso não haja uma versão comprimida do arquivo, ou navegador não a aceite, indica que arquivo não será enviado comprimido
+          if( !storedFile.encodedContent || encodingHeader != '*' && !/(^|, ?)gzip($| ?,|;q=(?!0 ?,))/.test( encodingHeader ) ) return false;
+
+          // Define cabeçaho 'Content-Encoding'
+          response.setHeader( 'Content-Encoding', 'gzip' );
+
+          // Define cabeçaho 'Vary'
+          response.setHeader( 'Vary', 'Accept-Encoding' );
+
+          // Indica que arquivo será enviado comprimido
+          return true;
+        } )(),
+        fileContent = isEncoded ? storedFile.encodedContent : storedFile.content ?? await m.fileSystem.readFile( path );
+
+    // Para caso arquivo requisitado exista na armazenagem e seja um documento de HTML
+    if( storedFile.contentType == 'text/html' ) {
+      // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
+      if( request.authUser ) await m.user.touch( request );
+
+      // Cria sessão do usuário requisitante, ou, caso já exista, atualiza sua data de acesso
+      let sessionId = await m.session.touch( request, response );
+
+      // Formata arquivo
+      fileContent = Buffer.from( await m.html.format( fileContent, {
+        authUser: request.authUser || '',
+        sessionId: sessionId,
+        url: request.stringURL,
+        referrer: request.headers.referer
+      } ) );
+    }
+
+    // Define cabeçaho 'Content-Length'
+    response.setHeader( 'Content-Length', isEncoded ? storedFile.encodedContentLength : storedFile.contentLength ?? Buffer.byteLength( fileContent ) );
+
+    // Retorna conteúdo do arquivo processado
+    return fileContent;
+  }
+
+  // Verifica se endereço da URL atual é o de validação do domínio para o certificado de HTTPS, e em caso afirmativo realiza essa validação
+  router.checkDomainValidation = async function ( request, response ) {
+    // Não executa função caso caminho da requisição não seja o de validação do domínio
+    if( !request.parsedURL.pathname.startsWith( '/.well-known/' ) ) return false;
+
+    // Identificadores
+    var { pathname } = request.parsedURL,
+        sitePath = m.uri.siteRoot + pathname,
+        stats = await m.fileSystem.stat( sitePath );
+
+    // Não executa função caso caminho da requisição seja um diretório
+    if( stats.isDirectory() ) return false;
+
+    // Prepara resposta sobre o arquivo requisitado, e captura seu conteúdo
+    let fileContent = await router.processPath( request, response, sitePath );
+
+    // Não continua função se requisição estiver encerrada
+    if( response.writableEnded ) return true;
+
+    // Define status da resposta
+    response.statusCode = 200;
+
+    // Encerra requisição
+    response.end( request.method == 'HEAD' ? '' : fileContent );
+
+    // Indica que foi enviada uma resposta para validação do domínio
+    return true;
+  }
 }

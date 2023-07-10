@@ -15,7 +15,7 @@ defineProperties: {
   storage.files = {};
 
   // Próxima data de expiração padrão dos caches
-  storage.expires = new Date( '2023-07-01T06:00Z' );
+  storage.expires = new Date( '2023-08-01T06:00Z' );
 
   // Armazena baralhos iniciais
   storage.starterDecks = ( async function () {

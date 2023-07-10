@@ -55,7 +55,7 @@ defineProperties: {
           } );
 
       // Evento para processamento de requisições
-      server.addListener( 'request', servers.proccessRequest );
+      server.addListener( 'request', servers.processRequest );
 
       // Escuta conexões
       server.listen( this.ports.https );
@@ -63,8 +63,8 @@ defineProperties: {
 
     // Inicia servidor de redirecionamento
     initRedirectServer: {
-      // Gera servidor, e adiciona a ele evento de redirecionamento
-      let server = servers.http = m.http.createServer( servers.redirectToHttps );
+      // Gera servidor, e adiciona a ele evento para processamento de requisições
+      let server = servers.http = m.http.createServer( servers.processRequest );
 
       // Escuta conexões
       server.listen( this.ports.http );
@@ -111,8 +111,46 @@ defineProperties: {
   /// Servidor de https
   appServers.https = null;
 
+  /// Processa requisições
+  appServers.processRequest = async function ( request, response ) {
+    // Validação
+    if( app.isInDevelopment ) {
+      m.assert( request instanceof m.http.IncomingMessage );
+      m.assert( response instanceof m.http.ServerResponse );
+    }
+
+    // Identificadores
+    var { port } = request.socket.address(),
+        protocol = request.protocol = port == appPorts.http ? 'http' : 'https',
+        stringURL = request.stringURL = `${ protocol }://${ app.names.canonical }${ request.url }`;
+
+    // Tenta formatar URL
+    try {
+      // Captura dos dados da URL
+      request.parsedURL = new m.url.URL( stringURL );
+    }
+
+    // Para caso URL não tenha sido formatada com sucesso
+    catch( error ) {
+      // Define 'status' da resposta como 400
+      response.statusCode = 400;
+
+      // Encerra resposta
+      return response.end();
+    }
+
+    // Quando endereço da URL for o de validação do domínio para renovação do certificado de https, realiza essa validação e encerra operação
+    if( await m.router.checkDomainValidation( request, response ) ) return;
+
+    // Caso protocolo seja o de http, redireciona requisição para o servidor de https
+    if( protocol == 'http' ) return appServers.redirectToHttps( request, response );
+
+    // Prossegue processamento da requisição de https
+    return appServers.processHttpsRequest( request, response );
+  }
+
   /// Processa requisições padrão de https
-  appServers.proccessRequest = async function ( request, response ) {
+  appServers.processHttpsRequest = async function ( request, response ) {
     // Validação
     if( app.isInDevelopment ) {
       m.assert( request instanceof m.http.IncomingMessage );
@@ -125,10 +163,11 @@ defineProperties: {
     // Inicia processamento da requisição
     return responseExecution.next();
 
+    // Processamento da requisição
     async function * executeResponse() {
       // Identificadores
-      var requestStringURL = `https://${ app.names.canonical }${ request.url }`,
-          requestBodyChunks = [];
+      var requestBodyChunks = [],
+          { pathname: requestPath, search: queryString, searchParams } = request.parsedURL;
 
       // Adiciona evento para coleta do corpo da requisição
       request.addListener( 'data', dataChunk => requestBodyChunks.push( dataChunk ) );
@@ -139,24 +178,8 @@ defineProperties: {
       // Define cabeçalho 'Keep-Alive'
       response.setHeader( 'Keep-Alive', 'timeout=3, max=100' );
 
-      // Tenta formatar URL
-      try {
-        // Captura dos dados da URL
-        var requestURL = new m.url.URL( requestStringURL ),
-            { pathname: requestPath, search: queryString, searchParams } = requestURL;
-      }
-
-      // Para caso URL não tenha sido formatada com sucesso
-      catch( error ) {
-        // Define 'status' da resposta como 400
-        response.statusCode = 400;
-
-        // Encerra resposta
-        return response.end();
-      }
-
       // Verifica autenticação de acesso, e captura nome do usuário autenticado
-      let authUser = request.authUser = await m.auth.check( request, response, searchParams );
+      request.authUser = await m.auth.check( request, response, searchParams );
 
       // Não continua processamento se requisição estiver encerrada
       if( response.writableEnded ) return;
@@ -213,7 +236,7 @@ defineProperties: {
       if( !responsePath && !content ) return response.end();
 
       // Delega continuidade da operação em função do tipo de conteúdo a ser enviado
-      let responseBody = responsePath ? await processPath() : processContent();
+      let responseBody = responsePath ? await m.router.processPath( request, response, responsePath ) : processContent();
 
       // Não continua processamento se requisição estiver encerrada
       if( response.writableEnded ) return;
@@ -222,85 +245,6 @@ defineProperties: {
       return response.end( request.method == 'HEAD' ? '' : responseBody );
 
       // Funções
-
-      /// Processa uma resposta a enviar conteúdo de um arquivo
-      async function processPath() {
-        // Captura dados armazenados do arquivo alvo
-        var storedFile = m.storage.files[ responsePath ] ?? {};
-
-        // Define cabeçaho 'Content-Type'
-        response.setHeader( 'Content-Type', storedFile.contentType || m.mime.lookup( responsePath ) );
-
-        // Define cabeçaho 'Last-Modified', se aplicável
-        if( storedFile.lastModified ) response.setHeader( 'Last-Modified', storedFile.lastModified );
-
-        // Caso uma propriedade de controle de cache não tenha sido registrada ou seja 'no-store', define-a como tal
-        if( !storedFile.cacheControl || storedFile.cacheControl == 'no-store' ) response.setHeader( 'Cache-Control', 'no-store' )
-
-        // Do contrário
-        else {
-          // Define cabeçalho 'Cache-Control'
-          response.setHeader( 'Cache-Control', storedFile.cacheControl );
-
-          // Define cabeçalho 'ETag'
-          response.setHeader( 'ETag', storedFile.eTag || Math.random() );
-
-          // Define cabeçalho 'Expires'
-          response.setHeader( 'Expires', storedFile.expires || '0' );
-
-          // Para caso valor da 'ETag' enviada pelo requisitante seja igual ao do gerado para o arquivo alvo
-          if( storedFile.eTag == request.headers[ 'if-none-match' ] ) {
-            // Altera código da resposta para 304
-            response.statusCode = 304;
-
-            // Encerra resposta
-            return response.end();
-          }
-        }
-
-        // Identificadores relativos ao conteúdo do arquivo da resposta
-        let isEncoded = await ( async function () {
-              // Captura cabeçalho 'accept-encoding' enviado
-              var encodingHeader = request.headers[ 'accept-encoding' ]?.trim();
-
-              // Caso não haja uma versão comprimida do arquivo, ou navegador não a aceite, indica que arquivo não será enviado comprimido
-              if( !storedFile.encodedContent || encodingHeader != '*' && !/(^|, ?)gzip($| ?,|;q=(?!0 ?,))/.test( encodingHeader ) )
-                return false;
-
-              // Define cabeçaho 'Content-Encoding'
-              response.setHeader( 'Content-Encoding', 'gzip' );
-
-              // Define cabeçaho 'Vary'
-              response.setHeader( 'Vary', 'Accept-Encoding' );
-
-              // Indica que arquivo será enviado comprimido
-              return true;
-            } )(),
-            fileContent = isEncoded ? storedFile.encodedContent : storedFile.content ?? await m.fileSystem.readFile( responsePath );
-
-        // Para caso arquivo requisitado exista na armazenagem e seja um documento de HTML
-        if( storedFile.contentType == 'text/html' ) {
-          // Caso usuário requisitante esteja autenticado, cria um arquivo para ele, ou, caso já exista, atualiza sua data de acesso
-          if( authUser ) await m.user.touch( request );
-
-          // Cria sessão do usuário requisitante, ou, caso já exista, atualiza sua data de acesso
-          let sessionId = await m.session.touch( request, response );
-
-          // Formata arquivo
-          fileContent = Buffer.from( await m.html.format( fileContent, {
-            authUser: authUser || '',
-            sessionId: sessionId,
-            url: requestStringURL,
-            referrer: request.headers.referer
-          } ) );
-        }
-
-        // Define cabeçaho 'Content-Length'
-        response.setHeader( 'Content-Length', isEncoded ? storedFile.encodedContentLength : storedFile.contentLength ?? Buffer.byteLength( fileContent ) );
-
-        // Retorna conteúdo do arquivo processado
-        return fileContent;
-      }
 
       /// Processa uma resposta a enviar conteúdo já definido
       function processContent() {
@@ -325,30 +269,14 @@ defineProperties: {
     }
 
     // Identificadores
-    var requestStringURL = `http://${ app.names.canonical }${ request.url }`;
-
-    // Tenta formatar URL
-    try {
-      // Captura dos dados da URL
-      var requestURL = new m.url.URL( requestStringURL ),
-          requestPort = requestURL.port;
-    }
-
-    // Para caso URL não tenha sido formatada com sucesso
-    catch( error ) {
-      // Define 'status' da resposta como 400
-      response.statusCode = 400;
-
-      // Encerra resposta
-      return response.end();
-    }
+    var { hostname, port, pathname, search } = request.parsedURL;
 
     // Ajusta porto da requisição, quando existente
-    requestPort &&= ':' + app.ports.https;
+    port &&= ':' + app.ports.https;
 
     // Envia cabeçalho para redirecionamento
     response.writeHead( 301, {
-      Location: `https://${ requestURL.hostname }${ requestPort }${ requestURL.pathname }${ requestURL.search }`
+      Location: `https://${ hostname }${ port }${ pathname }${ search }`
     } );
 
     // Encerra resposta
