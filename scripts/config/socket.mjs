@@ -35,7 +35,7 @@ defineProperties: {
           ],
           progressMatchEvents = [
             'control-flow-progress', 'progress-action', 'cancel-action', 'progress-combat-break-body', 'cancel-combat-break', 'progress-free-attack-break',
-            'progress-fate-break', 'concede-match'
+            'progress-fate-break', 'progress-effect', 'concede-match'
           ];
 
       // Cria objeto para registro de dados de partidas pelo socket
