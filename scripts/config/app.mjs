@@ -269,13 +269,11 @@ defineProperties: {
     }
 
     // Identificadores
-    var { hostname, port, pathname, search } = request.parsedURL;
-
-    // Ajusta porto da requisição, quando existente
-    port &&= ':' + app.ports.https;
+    var { hostname, pathname, search } = request.parsedURL,
+        port = app.ports.https == 443 ? '' : `:${ app.ports.https }`;
 
     // Envia cabeçalho para redirecionamento
-    response.writeHead( 301, {
+    response.writeHead( 302, {
       Location: `https://${ hostname }${ port }${ pathname }${ search }`
     } );
 

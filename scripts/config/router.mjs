@@ -103,7 +103,7 @@ defineProperties: {
 
     // Identificadores
     var sitePath = m.uri.siteRoot + path,
-        allowedFilesToSend = this.directoryIndex;
+        allowedFilesToSend = this.directoryIndex.slice();
 
     // Adiciona ao arranjo de arquivos possíveis a serem servidos eventuais arquivos personalizados do diretório passado
     switch( path ) {
@@ -123,7 +123,7 @@ defineProperties: {
         break;
     }
 
-    // Captura arquivos no diretório passado, e identifica qual deve ser servido
+    // Captura arquivos no diretório passado
     let filesInDir = await m.fileSystem.readdir( sitePath );
 
     // Retorna nome do arquivo a ser servido no diretório acessado, caso exista

@@ -44,8 +44,8 @@ defineProperties: {
         // Validação
         if( m.app.isInDevelopment ) m.assert( !nodeScripts.length || nodeScripts.length == 1 && nodeScripts[ 0 ].defer );
 
-        // Aguarda conclusão da execução dos scripts do servidor na página de HTML alvo
-        yield;
+        // Caso haja um script do servidor a ser executado na página de HTML, aguarda sua conclusão
+        if( nodeScripts.length ) yield;
 
         // Define língua do documento de HTML
         htmlDocument.documentElement.lang = sessionLanguage;

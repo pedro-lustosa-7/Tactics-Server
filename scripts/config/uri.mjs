@@ -12,7 +12,7 @@ defineProperties: {
   uri.serverRoot = '/etc/tactics-server';
 
   // Raiz do site
-  uri.siteRoot = m.app.isInDevelopment ? '/home/pedro/Projetos/Web/tactics' : '/var/www/html';
+  uri.siteRoot = m.app.isInDevelopment ? '/home/pedro/Projetos/Web/tactics' : '/var/www/html/tactics';
 
   // Raiz do jogo
   uri.gameRoot = uri.siteRoot + '/game';

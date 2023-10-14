@@ -1,2 +1,2 @@
 Command to Start Server:
-  sudo pm2 start scripts/main.mjs --log './misc/pm2-log.txt' --time --exp-backoff-restart-delay=100 --node-args="--inspect"
+  sudo pm2 start /etc/tactics-server/scripts/main.mjs --log '/etc/tactics-server/misc/pm2-log.txt' --time --exp-backoff-restart-delay=100 --node-args="--inspect"

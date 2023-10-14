@@ -68,8 +68,11 @@ defineProperties: {
 
       // Para caso caminho seja um diretório
       if( pathStats.isDirectory() ) {
+        // Captura caminhos dentro de si
+        let directoryPaths = await m.fileSystem.readdir( path );
+
         // Itera por caminhos dentro de si
-        await this.storeWebpages( await m.fileSystem.readdir( path ) );
+        await this.storeWebpages( directoryPaths.map( subPath => path + '/' + subPath ) );
 
         // Avança iteração
         continue;
