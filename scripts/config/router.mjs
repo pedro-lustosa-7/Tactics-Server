@@ -421,7 +421,10 @@ defineProperties: {
     // Identificadores
     var { pathname } = request.parsedURL,
         sitePath = m.uri.siteRoot + pathname,
-        stats = await m.fileSystem.stat( sitePath );
+        stats = await m.fileSystem.stat( sitePath ).catch( error => false );
+
+    // Não executa função caso caminho da requisição não tenha sido encontrado
+    if( !stats ) return false;
 
     // Não executa função caso caminho da requisição seja um diretório
     if( stats.isDirectory() ) return false;

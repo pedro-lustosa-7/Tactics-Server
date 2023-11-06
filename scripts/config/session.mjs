@@ -128,7 +128,7 @@ defineProperties: {
         sessionData = {
           user: authUser || m.user.gobalName,
           language: authUser ? ( await m.user.getFromJson( authUser ) ).language : m.language.setDefault( request ),
-          ip: request.socket.remoteAddress.replace( /^::ffff:/, '' ),
+          ip: request.socket.remoteAddress?.replace( /^::ffff:/, '' ) ?? 'Unknown',
           finalIp: request.headers[ 'x-forwarded-for' ]?.replace( /,.*/, '' ).replace( /^::ffff:/, '' ) ?? null,
           accessDate: {
             first: ( new Date() ).oToUTCDate( true, true )
