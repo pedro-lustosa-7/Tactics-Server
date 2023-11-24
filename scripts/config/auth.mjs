@@ -83,13 +83,18 @@ defineProperties: {
     // Não executa função caso não haja um cabeçalho
     if( !header ) return false;
 
-    // Identificadores
-    var userInput = header.split( ' ' )[ 1 ],
-        decodedInput = Buffer.from( userInput, 'base64' ).toString( 'utf8' ),
+    // Captura dados do usuário
+    var userInput = header.split( ' ' )[ 1 ];
+
+    // Não executa função caso não haja dados do usuário
+    if( !userInput ) return false;
+
+    // Converte dados do usuário para um texto com seu nome e senha
+    var decodedInput = Buffer.from( userInput, 'base64' ).toString( 'utf8' ),
         [ username, password ] = decodedInput.split( ':' );
 
     // Retorna dados de acesso no cabeçalho
-    return { user: username, password: password };
+    return { user: username ?? '', password: password ?? '' };
   }
 
   // Lê arquivo de autenticação, e salva dados na respectiva propriedade de seu reino
