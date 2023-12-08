@@ -88,7 +88,7 @@ defineProperties: {
   let appNames = app.names;
 
   /// Nome canônico
-  appNames.canonical = app.isInDevelopment ? 'tactics.local' : 'tactics-card-game.com';
+  appNames.canonical = app.isInDevelopment ? 'tactics.local' : 'tactics-clash-of-armies.com';
 
   /// Todos os nomes
   appNames.all = [ appNames.canonical, 'www.' + appNames.canonical ];
