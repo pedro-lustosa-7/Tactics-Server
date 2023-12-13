@@ -43,10 +43,9 @@ defineProperties: {
         matchData = {
           name: matchName,
           created: ( new Date() ).toISOString(),
-          players: playersData,
-          stats: {
-            isFinished: false,
-            winner: ''
+          players: {
+            odd: playersData[ this.count % 2 ],
+            even: playersData[ ( this.count + 1 ) % 2 ]
           }
         };
 
@@ -56,8 +55,8 @@ defineProperties: {
     // Adiciona nome da partida no objeto de registro de partidas ativas
     this.actives[ matchName ] = {};
 
-    // Retorna nome da partida
-    return matchName;
+    // Retorna dados da partida
+    return matchData;
   }
 
   // Remove dados de partidas antigas

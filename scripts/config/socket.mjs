@@ -225,23 +225,25 @@ defineProperties: {
     var playersData = sockets.map( socket => socket.data.user ),
         usersData = [];
 
-    // Gera partida, e captura seu nome
-    let matchName = await m.match.create( playersData );
+    // Gera partida, e captura seus dados
+    let matchData = await m.match.create( playersData );
 
     // Itera por sockets
     for( let socket of sockets ) {
       // Identificadores
-      let userData = await m.user.getFromJson( socket.data.user.name );
+      let userName = socket.data.user.name,
+          userData = await m.user.getFromJson( userName ),
+          playerParity = [ 'odd', 'even' ].find( parity => userName == matchData.players[ parity ].name );
 
       // Inseri socket na partida recém-criada
-      game.insertIntoMatch.call( socket, matchName );
+      game.insertIntoMatch.call( socket, matchData.name, playerParity );
 
       // Inseri dados do usuário do socket no arranjo de dados do usuário
       usersData.push( userData );
     }
 
     // Emite evento para criação da partida no cliente
-    game.namespace.to( matchName ).emit( 'create-match', matchName, usersData );
+    game.namespace.to( matchData.name ).emit( 'create-match', usersData, matchData );
   }
 
   /// Inseri um socket em uma partida
